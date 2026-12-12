@@ -5,6 +5,7 @@ import { TheXLogSidebar } from './TheXLogSidebar';
 import { DemoBanner } from './DemoBanner';
 import { NotificationsDrawer } from '../notifications/NotificationsDrawer';
 import { PublicTrackingModal } from '../tracking/PublicTrackingModal';
+import { MoviLogBackgroundLayer } from '../visual/MoviLogVisual';
 import { NotificationItem } from '../../types';
 import {
   Menu,
@@ -148,7 +149,12 @@ export const TheXLogLayout: React.FC<TheXLogLayoutProps> = ({
   const unreadCount = notifications.filter(n => !n.lida).length;
 
   return (
-    <div className="min-h-screen bg-[#070811] text-[#F5F3FA] flex flex-col selection:bg-[#8B5CF6] selection:text-white font-sans">
+    <div
+      data-visual-env="movilog"
+      className="relative min-h-screen bg-[#070811] text-[#F5F3FA] flex flex-col selection:bg-[#8B5CF6] selection:text-white font-sans"
+    >
+      <MoviLogBackgroundLayer variant="workspace" />
+
       {/* Sidebar Navigation */}
       <TheXLogSidebar
         currentModule={currentModule}
@@ -160,9 +166,9 @@ export const TheXLogLayout: React.FC<TheXLogLayoutProps> = ({
       />
 
       {/* Main Content Area */}
-      <div className="lg:pl-64 flex flex-col flex-1 transition-all duration-300">
+      <div className="lg:pl-64 flex flex-col flex-1 transition-all duration-300 relative z-10">
         {/* Top Header Bar */}
-        <header className="h-16 border-b border-[#2D2644] bg-[#0A0914]/90 backdrop-blur-md sticky top-0 z-30 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+        <header className="h-16 border-b border-[#2D2644] bg-[#0A0914]/82 backdrop-blur-md sticky top-0 z-30 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
           {/* Left: Mobile Toggle & Page Title */}
           <div className="flex items-center gap-3 min-w-0">
             <button

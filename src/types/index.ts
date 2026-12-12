@@ -1,11 +1,36 @@
+export type UserRole =
+  | 'master_owner'
+  | 'mansao_maromba'
+  | 'distribuidor'
+  | 'representante'
+  | 'lojista'
+  | 'company_admin'
+  | 'dispatcher'
+  | 'driver'
+  | 'operator'
+  | 'concierge'
+  | 'financial'
+  | 'client'
+  | 'viewer';
+
+export type MmPortalProfile =
+  | 'master_owner'
+  | 'mansao_maromba'
+  | 'distribuidor'
+  | 'representante'
+  | 'lojista'
+  | 'movilog_legacy';
+
 export interface User {
   id: string;
   email: string;
   name: string;
-  role: 'master_owner' | 'company_admin' | 'dispatcher' | 'driver' | 'operator' | 'concierge' | 'financial' | 'client' | 'viewer';
+  role: UserRole;
   companyId: string | null;
   phone?: string;
   mustSetPassword?: boolean;
+  portalProfile?: MmPortalProfile;
+  permissions?: string[];
 }
 
 export interface CompanyLimits {
@@ -27,6 +52,8 @@ export interface Company {
   quantidadeFuncionarios: number;
   tipoOperacao: 'logistica' | 'expedicao' | 'predial' | 'integrada';
   modulos: ('logistica' | 'roteirizacao' | 'frota' | 'predial' | 'wms')[];
+  tenantType?: 'movilog_matriz' | 'mansao_maromba' | 'distribuidor' | 'lojista' | 'operacao_padrao';
+  brandScope?: 'mm_movimenta' | 'movilog';
   planoId: string;
   statusCadastro: 'ativo' | 'pendente' | 'suspenso' | 'encerrado';
   statusAssinatura: 'demo_ativa' | 'demo_expirada' | 'aguardando_pagamento' | 'pagamento_em_analise' | 'assinatura_ativa' | 'assinatura_vencida' | 'suspensa' | 'cancelada';

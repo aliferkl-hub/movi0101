@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useAuth } from '../../context/AuthContext';
 import { CommercePOSView } from './CommercePOSView';
 import { CommerceProductsView } from './CommerceProductsView';
 import { CommerceStockView } from './CommerceStockView';
@@ -160,37 +161,62 @@ export const CommerceModuleView: React.FC<CommerceModuleViewProps> = ({
   activeView = 'pos',
   onNavigate,
 }) => {
-  const initialTab: CommerceTabId = VALID_TAB_IDS.has(activeView)
-    ? (activeView as CommerceTabId)
-    : 'pos';
+  const { portalProfile } = useAuth();
+  const isLojista = portalProfile === 'lojista';
+
+  const allowedTabIds = useMemo(() => {
+    if (isLojista) {
+      return new Set<CommerceTabId>(['pos', 'orders', 'deliveries', 'cash', 'catalog']);
+    }
+    return new Set<CommerceTabId>(ALL_TABS.map((t) => t.id));
+  }, [isLojista]);
+
+  const availableTabs = useMemo(
+    () => ALL_TABS.filter((t) => allowedTabIds.has(t.id)),
+    [allowedTabIds]
+  );
+
+  const availableGroups = useMemo(
+    () => GROUPS.filter((g) => availableTabs.some((t) => t.group === g.id)),
+    [availableTabs]
+  );
+
+  const resolveAllowedTab = (raw: string): CommerceTabId => {
+    if (VALID_TAB_IDS.has(raw) && allowedTabIds.has(raw as CommerceTabId)) {
+      return raw as CommerceTabId;
+    }
+    return 'pos';
+  };
+
+  const initialTab: CommerceTabId = resolveAllowedTab(activeView);
 
   const [currentTab, setCurrentTab] = useState<CommerceTabId>(initialTab);
   const [activeGroup, setActiveGroup] = useState<GroupId>(
-    ALL_TABS.find((t) => t.id === initialTab)?.group || 'operacao'
+    availableTabs.find((t) => t.id === initialTab)?.group || 'operacao'
   );
 
   useEffect(() => {
-    if (activeView && VALID_TAB_IDS.has(activeView)) {
-      const next = activeView as CommerceTabId;
+    if (activeView) {
+      const next = resolveAllowedTab(activeView);
       setCurrentTab(next);
-      const grp = ALL_TABS.find((t) => t.id === next)?.group;
+      const grp = availableTabs.find((t) => t.id === next)?.group;
       if (grp) setActiveGroup(grp);
     }
-  }, [activeView]);
+  }, [activeView, allowedTabIds, availableTabs]);
 
   const navigateTab = (tabId: string) => {
-    const resolved: CommerceTabId = VALID_TAB_IDS.has(tabId) ? (tabId as CommerceTabId) : 'pos';
+    const resolved: CommerceTabId = resolveAllowedTab(tabId);
     setCurrentTab(resolved);
-    const grp = ALL_TABS.find((t) => t.id === resolved)?.group;
+    const grp = availableTabs.find((t) => t.id === resolved)?.group;
     if (grp) setActiveGroup(grp);
     onNavigate(modulo, resolved);
   };
 
   const handleSelectGroup = (grp: GroupId) => {
     setActiveGroup(grp);
-    const currentItem = ALL_TABS.find((t) => t.id === currentTab);
+    const currentItem = availableTabs.find((t) => t.id === currentTab);
     if (!currentItem || currentItem.group !== grp) {
-      const firstOfGroup = ALL_TABS.find((t) => t.group === grp);
+      const firstOfGroup = availableTabs.find((t) => t.group === grp);
       if (firstOfGroup) {
         setCurrentTab(firstOfGroup.id);
         onNavigate(modulo, firstOfGroup.id);
@@ -199,7 +225,7 @@ export const CommerceModuleView: React.FC<CommerceModuleViewProps> = ({
   };
 
   const isAdega = modulo === 'adega';
-  const visibleTabs = ALL_TABS.filter((t) => t.group === activeGroup);
+  const visibleTabs = availableTabs.filter((t) => t.group === activeGroup);
 
   return (
     <div className="space-y-5">
@@ -237,13 +263,15 @@ export const CommerceModuleView: React.FC<CommerceModuleViewProps> = ({
         </div>
 
         <div className="flex items-center gap-2 shrink-0 flex-wrap">
-          <button
-            onClick={() => navigateTab('radar')}
-            className="px-3.5 py-2 bg-[#1A1633] hover:bg-[#262042] border border-[#2E2854] text-xs font-semibold text-white rounded-xl flex items-center gap-1.5 transition"
-          >
-            <Radar className="w-3.5 h-3.5 text-[#8B5CF6]" />
-            <span>Radar MoviLog</span>
-          </button>
+          {!isLojista && (
+            <button
+              onClick={() => navigateTab('radar')}
+              className="px-3.5 py-2 bg-[#1A1633] hover:bg-[#262042] border border-[#2E2854] text-xs font-semibold text-white rounded-xl flex items-center gap-1.5 transition"
+            >
+              <Radar className="w-3.5 h-3.5 text-[#8B5CF6]" />
+              <span>Radar MoviLog</span>
+            </button>
+          )}
 
           <button
             onClick={() => onNavigate(isAdega ? 'tabacaria' : 'adega', currentTab)}
@@ -258,7 +286,7 @@ export const CommerceModuleView: React.FC<CommerceModuleViewProps> = ({
       {/* Group Selector + Contextual Sub-Navigation */}
       <div className="bg-[#121024] border border-[#262042] rounded-2xl p-3 space-y-2.5">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-[#262042]">
-          {GROUPS.map((grp) => {
+          {availableGroups.map((grp) => {
             const active = activeGroup === grp.id;
             return (
               <button

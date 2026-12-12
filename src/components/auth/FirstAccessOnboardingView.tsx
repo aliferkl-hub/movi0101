@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth, PORTAL_DEFAULT_PATHS } from '../../context/AuthContext';
 import { api } from '../../lib/api';
 import { OnboardingStatus } from '../../types';
 import {
@@ -21,16 +21,19 @@ import {
   UserCheck,
   UserPlus,
 } from 'lucide-react';
+import { MoviLogBackgroundLayer, MoviLogLogo3D } from '../visual/MoviLogVisual';
 
 export const FirstAccessOnboardingView: React.FC = () => {
   const {
     user,
     isMaster,
+    portalProfile,
     navigateToPath,
     openLoginModal,
     completeInitialOnboarding,
     refreshOnboardingStatus,
   } = useAuth();
+  const authorizedReturnPath = PORTAL_DEFAULT_PATHS[portalProfile] || '/';
 
   const [checkingStatus, setCheckingStatus] = useState(true);
   const [serverStatus, setServerStatus] = useState<OnboardingStatus | null>(null);
@@ -186,25 +189,30 @@ export const FirstAccessOnboardingView: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#070811] text-[#F5F3FA] flex flex-col selection:bg-[#8B5CF6] selection:text-white">
+    <div
+      data-visual-env="movilog"
+      className="relative min-h-screen bg-[#070811] text-[#F5F3FA] flex flex-col selection:bg-[#8B5CF6] selection:text-white"
+    >
+      <MoviLogBackgroundLayer variant="workspace" />
+
       {/* Header */}
-      <header className="border-b border-[#2D2644] bg-[#0A0914]/90 backdrop-blur-md sticky top-0 z-40">
+      <header className="border-b border-[#2D2644] bg-[#0A0914]/82 backdrop-blur-md sticky top-0 z-40">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#8B5CF6] via-[#7C3AED] to-[#D946EF] p-[1.5px] shadow-lg shadow-[#8B5CF6]/30">
               <div className="w-full h-full bg-[#0D0B18] rounded-[10px] flex items-center justify-center font-black text-white text-base">
-                <span className="bg-gradient-to-r from-white via-[#C4B5FD] to-[#D946EF] bg-clip-text text-transparent">
+                <span className="bg-gradient-to-r from-white via-[#C4B5FD] to-[#8B5CF6] bg-clip-text text-transparent">
                   M
                 </span>
               </div>
             </div>
             <div>
-              <span className="font-extrabold text-lg tracking-tight text-white flex items-center gap-2">
-                Movi<span className="text-[#8B5CF6]">Log</span>
+              <div className="flex items-center gap-2">
+                <MoviLogLogo3D size="sm" />
                 <span className="text-[9px] font-extrabold uppercase px-2 py-0.5 rounded bg-[#8B5CF6]/15 text-[#C4B5FD] border border-[#8B5CF6]/30">
                   Primeiro Acesso
                 </span>
-              </span>
+              </div>
               <p className="text-[10px] text-[#AAA6B5]">Onboarding & Configuração Inicial Segura</p>
             </div>
           </div>
@@ -222,7 +230,7 @@ export const FirstAccessOnboardingView: React.FC = () => {
             )}
             <button
               type="button"
-              onClick={() => navigateToPath('/')}
+              onClick={() => navigateToPath(authorizedReturnPath)}
               className="px-3.5 py-2 rounded-xl text-xs font-semibold text-[#AAA6B5] hover:text-white transition flex items-center gap-1.5 border border-[#2D2644] bg-[#121024]"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
@@ -259,7 +267,7 @@ export const FirstAccessOnboardingView: React.FC = () => {
               <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => navigateToPath('/')}
+                  onClick={() => navigateToPath(authorizedReturnPath)}
                   className="px-6 py-3 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#7C3AED] hover:from-[#7C3AED] hover:to-[#6D28D9] text-white text-xs font-bold transition shadow-lg shadow-[#8B5CF6]/25"
                 >
                   {completedResult.keepMasterSession
@@ -338,7 +346,7 @@ export const FirstAccessOnboardingView: React.FC = () => {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => navigateToPath('/')}
+                    onClick={() => navigateToPath(authorizedReturnPath)}
                     className="w-full px-5 py-3 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#7C3AED] hover:from-[#7C3AED] hover:to-[#6D28D9] text-white text-xs font-bold transition flex items-center justify-center gap-2"
                   >
                     <ArrowLeft className="w-4 h-4" />

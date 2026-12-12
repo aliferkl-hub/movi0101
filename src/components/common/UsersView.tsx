@@ -32,19 +32,22 @@ export const UsersView: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [masterCompanies, setMasterCompanies] = useState<Array<{ id: string; nomeFantasia: string; tenantType?: string }>>([]);
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string>('');
 
   const [form, setForm] = useState({
     name: '',
     email: '',
     password: '',
     role: 'driver',
-    phone: ''
+    phone: '',
+    companyId: '',
   });
 
-  const loadUsers = async () => {
+  const loadUsers = async (targetCompanyId?: string) => {
     setLoading(true);
     try {
-      const res = await api.getCompanyUsers();
+      const res = await api.getCompanyUsers(targetCompanyId || undefined);
       setUsers(res.users || []);
     } catch (err: any) {
       console.warn('Erro ao carregar colaboradores:', err);
@@ -54,8 +57,30 @@ export const UsersView: React.FC = () => {
   };
 
   useEffect(() => {
-    loadUsers();
-  }, [company?.id]);
+    if (!isMaster) {
+      loadUsers(company?.id);
+      return;
+    }
+    let active = true;
+    const initMasterUsers = async () => {
+      try {
+        const res = await api.getMasterCompanies();
+        if (!active) return;
+        const comps = res.companies || [];
+        setMasterCompanies(comps);
+        const firstId = comps[0]?.id || '';
+        setSelectedCompanyId(prev => prev || firstId);
+        setForm(prev => ({ ...prev, companyId: prev.companyId || firstId }));
+        await loadUsers(firstId || undefined);
+      } catch {
+        if (active) await loadUsers();
+      }
+    };
+    initMasterUsers();
+    return () => {
+      active = false;
+    };
+  }, [isMaster, company?.id]);
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,15 +92,23 @@ export const UsersView: React.FC = () => {
       setError('A senha deve ter pelo menos 6 caracteres.');
       return;
     }
+    const targetCompanyId = isMaster ? form.companyId || selectedCompanyId : company?.id;
+    if (isMaster && !targetCompanyId) {
+      setError('Selecione ou estruture uma empresa/tenant de destino antes de cadastrar.');
+      return;
+    }
 
     setSaving(true);
     setError(null);
     try {
-      await api.createCompanyUser(form);
+      await api.createCompanyUser({
+        ...form,
+        companyId: targetCompanyId,
+      });
       setSuccessMsg(`Colaborador ${form.name} cadastrado com sucesso!`);
       setShowModal(false);
-      setForm({ name: '', email: '', password: '', role: 'driver', phone: '' });
-      await loadUsers();
+      setForm({ name: '', email: '', password: '', role: 'driver', phone: '', companyId: targetCompanyId || '' });
+      await loadUsers(targetCompanyId);
       setTimeout(() => setSuccessMsg(null), 4000);
     } catch (err: any) {
       setError(err.message || 'Falha ao cadastrar colaborador.');
@@ -87,6 +120,10 @@ export const UsersView: React.FC = () => {
   const getRoleLabel = (role: string) => {
     switch (role) {
       case 'master_owner': return { text: 'Master Owner', color: 'text-amber-300 bg-amber-500/20 border-amber-500/30' };
+      case 'mansao_maromba': return { text: 'Mansão Maromba', color: 'text-amber-200 bg-amber-500/20 border-amber-400/35' };
+      case 'distribuidor': return { text: 'Distribuidor Regional', color: 'text-violet-300 bg-violet-500/20 border-violet-500/30' };
+      case 'representante': return { text: 'Representante Comercial', color: 'text-sky-300 bg-sky-500/20 border-sky-500/30' };
+      case 'lojista': return { text: 'Lojista · Adega/Tabacaria', color: 'text-emerald-300 bg-emerald-500/20 border-emerald-500/30' };
       case 'company_admin': return { text: 'Administrador', color: 'text-violet-300 bg-violet-500/20 border-violet-500/30' };
       case 'dispatcher': return { text: 'Roteirista / Despachante', color: 'text-blue-300 bg-blue-500/20 border-blue-500/30' };
       case 'driver': return { text: 'Motorista / Entregador', color: 'text-emerald-300 bg-emerald-500/20 border-emerald-500/30' };
@@ -191,13 +228,39 @@ export const UsersView: React.FC = () => {
             />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {isMaster && (
+              <select
+                value={selectedCompanyId}
+                onChange={e => {
+                  const cid = e.target.value;
+                  setSelectedCompanyId(cid);
+                  setForm(prev => ({ ...prev, companyId: cid }));
+                  loadUsers(cid || undefined);
+                }}
+                className="bg-[#0D0B18] border border-[#2D2644] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#8B5CF6]"
+              >
+                {masterCompanies.length === 0 ? (
+                  <option value="">Nenhuma empresa / tenant cadastrado</option>
+                ) : (
+                  masterCompanies.map(comp => (
+                    <option key={comp.id} value={comp.id}>
+                      {comp.nomeFantasia}
+                    </option>
+                  ))
+                )}
+              </select>
+            )}
             <select
               value={roleFilter}
               onChange={e => setRoleFilter(e.target.value)}
               className="bg-[#0D0B18] border border-[#2D2644] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#8B5CF6]"
             >
               <option value="all">Todos os Cargos ({users.length})</option>
+              {isMaster && <option value="mansao_maromba">Mansão Maromba</option>}
+              {isMaster && <option value="distribuidor">Distribuidor Regional</option>}
+              {isMaster && <option value="representante">Representante Comercial</option>}
+              {isMaster && <option value="lojista">Lojista · Adega/Tabacaria</option>}
               <option value="driver">Motoristas / Entregadores</option>
               <option value="operator">Operadores de Logística</option>
               <option value="concierge">Portaria & Guarita</option>
@@ -340,6 +403,28 @@ export const UsersView: React.FC = () => {
                 </div>
               </div>
 
+              {isMaster && (
+                <div>
+                  <label className="block text-xs font-medium text-[#AAA6B5] mb-1">Empresa / Tenant de Destino *</label>
+                  <select
+                    required
+                    value={form.companyId}
+                    onChange={e => setForm({ ...form, companyId: e.target.value })}
+                    className="w-full bg-[#0D0B18] border border-[#2D2644] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#8B5CF6]"
+                  >
+                    {masterCompanies.length === 0 ? (
+                      <option value="">Cadastre uma empresa ou estruture o tenant Mansão Maromba primeiro</option>
+                    ) : (
+                      masterCompanies.map(comp => (
+                        <option key={comp.id} value={comp.id}>
+                          {comp.nomeFantasia} ({comp.id})
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-medium text-[#AAA6B5] mb-1">Função / Perfil de Acesso *</label>
                 <select
@@ -353,6 +438,14 @@ export const UsersView: React.FC = () => {
                   <option value="dispatcher">Roteirista / Despachante (Torre de Controle)</option>
                   <option value="financial">Financeiro & Custos</option>
                   <option value="company_admin">Administrador da Empresa (Gestão Geral)</option>
+                  {isMaster && (
+                    <>
+                      <option value="mansao_maromba">Mansão Maromba (Portal Marca Protagonista)</option>
+                      <option value="distribuidor">Distribuidor Regional (Portal Distribuidor)</option>
+                      <option value="representante">Representante Comercial (Portal Representante)</option>
+                      <option value="lojista">Lojista · Adega/Tabacaria (Portal Lojista)</option>
+                    </>
+                  )}
                 </select>
               </div>
 

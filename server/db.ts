@@ -33,13 +33,28 @@ if (!isPostgresActive() && !fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
 
+export type UserRole =
+  | 'master_owner'
+  | 'mansao_maromba'
+  | 'distribuidor'
+  | 'representante'
+  | 'lojista'
+  | 'company_admin'
+  | 'dispatcher'
+  | 'driver'
+  | 'operator'
+  | 'concierge'
+  | 'financial'
+  | 'client'
+  | 'viewer';
+
 export interface User {
   id: string;
   email: string;
   name: string;
   passwordHash: string;
   salt: string;
-  role: 'master_owner' | 'company_admin' | 'dispatcher' | 'driver' | 'operator' | 'concierge' | 'financial' | 'client' | 'viewer';
+  role: UserRole;
   companyId: string | null;
   phone?: string;
   active: boolean;
@@ -60,6 +75,8 @@ export interface Company {
   quantidadeFuncionarios: number;
   tipoOperacao: 'logistica' | 'expedicao' | 'predial' | 'integrada';
   modulos: ('logistica' | 'roteirizacao' | 'frota' | 'predial' | 'wms')[];
+  tenantType?: 'movilog_matriz' | 'mansao_maromba' | 'distribuidor' | 'lojista' | 'operacao_padrao';
+  brandScope?: 'mm_movimenta' | 'movilog';
   planoId: string;
   statusCadastro: 'ativo' | 'pendente' | 'suspenso' | 'encerrado';
   statusAssinatura: 'demo_ativa' | 'demo_expirada' | 'aguardando_pagamento' | 'pagamento_em_analise' | 'assinatura_ativa' | 'assinatura_vencida' | 'suspensa' | 'cancelada';

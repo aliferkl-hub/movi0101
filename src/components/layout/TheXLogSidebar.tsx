@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { MoviLogLogo3D } from '../visual/MoviLogVisual';
 import {
   LayoutDashboard,
   Package,
@@ -416,12 +417,12 @@ export const TheXLogSidebar: React.FC<TheXLogSidebarProps> = ({
 
       {/* Sidebar Container */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 flex flex-col bg-[#0A0914] border-r border-[#2D2644] transition-all duration-300 ${
+        className={`fixed top-0 bottom-0 left-0 z-50 flex flex-col bg-[#0A0914]/90 backdrop-blur-md border-r border-[#2D2644] transition-all duration-300 ${
           collapsed ? 'w-20' : 'w-64'
         } ${mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
       >
         {/* Brand Header */}
-        <div className="h-16 flex items-center justify-between px-4 border-b border-[#2D2644] shrink-0 bg-[#0A0914]">
+        <div className="h-16 flex items-center justify-between px-4 border-b border-[#2D2644] shrink-0 bg-[#0A0914]/90">
           <div
             onClick={() => handleItemClick('dashboard', 'overview')}
             className="flex items-center gap-3 cursor-pointer group overflow-hidden"
@@ -429,7 +430,7 @@ export const TheXLogSidebar: React.FC<TheXLogSidebarProps> = ({
             {/* MoviLog Geometric Glowing Logo */}
             <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#8B5CF6] via-[#7C3AED] to-[#D946EF] p-[1.5px] shadow-lg shadow-[#8B5CF6]/30 shrink-0 group-hover:scale-105 transition">
               <div className="w-full h-full bg-[#0D0B18] rounded-[10px] flex items-center justify-center font-black text-white text-base">
-                <span className="bg-gradient-to-r from-white via-[#C4B5FD] to-[#D946EF] bg-clip-text text-transparent">
+                <span className="bg-gradient-to-r from-white via-[#C4B5FD] to-[#8B5CF6] bg-clip-text text-transparent">
                   M
                 </span>
               </div>
@@ -438,12 +439,7 @@ export const TheXLogSidebar: React.FC<TheXLogSidebarProps> = ({
             {!collapsed && (
               <div className="truncate">
                 <div className="flex items-center gap-1.5">
-                  <span className="font-black text-lg tracking-tight text-white">
-                    Movi<span className="text-[#8B5CF6]">Log</span>
-                  </span>
-                  <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-[#8B5CF6]/15 text-[#C4B5FD] border border-[#8B5CF6]/30">
-                    SaaS
-                  </span>
+                  <MoviLogLogo3D size="sm" />
                 </div>
                 <span className="text-[10px] text-[#AAA6B5] tracking-wider block truncate">
                   Movimento inteligente

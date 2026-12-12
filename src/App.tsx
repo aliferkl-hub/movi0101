@@ -1,11 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { AuthProvider, useAuth } from './context/AuthContext';
-import { LandingPage } from './components/landing/LandingPage';
+import { AuthProvider, useAuth, PORTAL_DEFAULT_PATHS } from './context/AuthContext';
+import { CinematicLoginPage } from './components/auth/CinematicLoginPage';
 import { LoginModal } from './components/auth/LoginModal';
 import { MasterSetupModal } from './components/auth/MasterSetupModal';
 import { FirstAccessOnboardingView } from './components/auth/FirstAccessOnboardingView';
-import { RegisterModal } from './components/auth/RegisterModal';
 import { PlanModal } from './components/subscription/PlanModal';
+import { MmWorkspaceShell } from './components/mm/MmWorkspaceShell';
+import { MmPortalShells } from './components/mm/MmPortalShells';
+import { MmAccessDeniedView } from './components/mm/MmReusable';
+import { evaluatePortalRouteAccess } from './utils/portalRouting';
+import { resolveVisualEnvironment } from './utils/visualEnvironment';
 
 // Layout & Dashboard
 import { TheXLogLayout } from './components/layout/TheXLogLayout';
@@ -49,19 +53,48 @@ import { PublicCatalogPage } from './components/commerce/phase3/PublicCatalogPag
 import { Loader2, ShieldCheck } from 'lucide-react';
 
 const DashboardContent: React.FC = () => {
-  const { user, isMaster, isLoading, isSubscriptionExpired, setIsPlanModalOpen, currentPath } = useAuth();
-  const isOnboardingRoute = currentPath === '/primeiro-acesso' || currentPath === '/onboarding';
+  const {
+    user,
+    isMaster,
+    portalProfile,
+    isLoading,
+    isSubscriptionExpired,
+    setIsPlanModalOpen,
+    currentPath,
+    navigateToPath,
+  } = useAuth();
+  const authorizedPath = PORTAL_DEFAULT_PATHS[portalProfile] || '/';
+  const routeAccess = evaluatePortalRouteAccess({
+    currentPath,
+    portalProfile,
+    isAuthenticated: Boolean(user),
+    isMaster,
+    defaultPath: authorizedPath,
+  });
+  const isOnboardingRoute = routeAccess.isOnboardingRoute;
 
-  // Active module & view
+  // Active module & view (Legacy MoviLog & Master bridge)
   const [currentModule, setCurrentModule] = useState<string>('dashboard');
   const [activeView, setActiveView] = useState<string>('overview');
 
-  // Automatic initial routing based on user role
+  // Active section inside MM MOVIMENTA portal shells
+  const [mmSection, setMmSection] = useState<string>('overview');
+  const [masterLegacyBridge, setMasterLegacyBridge] = useState<{
+    module: string;
+    view: string;
+  } | null>(null);
+
+  // Automatic initial section/module setup based on server-verified user role / portalProfile
   useEffect(() => {
     if (!user) return;
-    if (user.role === 'master_owner') {
+    setMasterLegacyBridge(null);
+
+    if (portalProfile === 'master_owner') {
+      setMmSection('master_overview');
       setCurrentModule('master');
       setActiveView('master_dashboard');
+    } else if (portalProfile !== 'movilog_legacy') {
+      setMmSection('overview');
     } else if (user.role === 'driver') {
       setCurrentModule('driver');
       setActiveView('driver_panel');
@@ -72,7 +105,15 @@ const DashboardContent: React.FC = () => {
       setCurrentModule('dashboard');
       setActiveView('overview');
     }
-  }, [user?.id, user?.role]);
+  }, [user?.id, user?.role, portalProfile]);
+
+  // Redirect guard whenever authenticated user lands on '/', '/login', or unmapped route
+  useEffect(() => {
+    if (!user) return;
+    if (routeAccess.shouldRedirect && routeAccess.redirectTarget) {
+      navigateToPath(routeAccess.redirectTarget);
+    }
+  }, [user?.id, routeAccess.shouldRedirect, routeAccess.redirectTarget, navigateToPath]);
 
   const handleNavigate = (module: string, view?: string) => {
     let targetModule = module;
@@ -146,20 +187,19 @@ const DashboardContent: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#070811] flex flex-col items-center justify-center text-[#AAA6B5] gap-3">
-        <Loader2 className="w-8 h-8 animate-spin text-[#8B5CF6]" />
-        <span className="text-xs font-medium">Carregando plataforma MoviLog...</span>
+      <div className="min-h-screen bg-[#07070b] flex flex-col items-center justify-center text-[#a6a2b5] gap-3">
+        <Loader2 className="w-8 h-8 animate-spin text-[#8b5cf6]" />
+        <span className="text-xs font-medium">Carregando plataforma MM Movimenta...</span>
       </div>
     );
   }
 
-  if (isOnboardingRoute && (!user || isMaster)) {
+  if (isOnboardingRoute && isMaster) {
     return (
       <>
         <FirstAccessOnboardingView />
         <LoginModal />
         <MasterSetupModal />
-        <RegisterModal />
         <PlanModal />
       </>
     );
@@ -168,10 +208,147 @@ const DashboardContent: React.FC = () => {
   if (!user) {
     return (
       <>
-        <LandingPage />
+        <CinematicLoginPage />
         <LoginModal />
         <MasterSetupModal />
-        <RegisterModal />
+        <PlanModal />
+      </>
+    );
+  }
+
+  const isUnauthorizedPortalPath = routeAccess.isUnauthorizedPortalPath;
+
+  const renderPreservedMoviLogContent = () => (
+    <>
+      {currentModule === 'dashboard' && <TheXLogDashboard onNavigate={handleNavigate} />}
+      {currentModule === 'routing' && activeView === 'deliveries' && (
+        <DeliveriesView initialShowImport={false} initialShowManual={false} />
+      )}
+      {currentModule === 'routing' && activeView === 'create_manual' && (
+        <DeliveriesView initialShowImport={false} initialShowManual={true} />
+      )}
+      {currentModule === 'routing' && activeView === 'import' && (
+        <DeliveriesView initialShowImport={true} initialShowManual={false} />
+      )}
+      {currentModule === 'routing' && activeView === 'planner' && <DispatcherPlannerView />}
+      {currentModule === 'routing' && activeView === 'map' && <OperationalMapView />}
+      {currentModule === 'routing' && (activeView === 'fleet' || activeView === 'drivers') && (
+        <FleetView />
+      )}
+      {currentModule === 'routing' && activeView === 'clients' && <ClientsView />}
+      {currentModule === 'routing' && activeView === 'pod' && <ProofOfDeliveryView />}
+      {currentModule === 'routing' && activeView === 'occurrences' && <ExceptionsView />}
+      {currentModule === 'routing' && activeView === 'reports' && <ReportsView />}
+      {currentModule === 'driver' && <DriverPanelView />}
+      {currentModule === 'logistica' && activeView === 'receipts' && <ReceiptsView />}
+      {currentModule === 'logistica' && activeView === 'inventory' && <InventoryView />}
+      {currentModule === 'logistica' && activeView === 'shipments' && <ShipmentsView />}
+      {currentModule === 'predial' && activeView === 'packages' && <PackagesView />}
+      {currentModule === 'predial' && activeView === 'visitors' && <VisitorsView />}
+      {currentModule === 'predial' && activeView === 'units' && <UnitsView />}
+      {currentModule === 'fiscal' && <FiscalView />}
+      {currentModule === 'financial' && <FinancialView />}
+      {(currentModule === 'adega' || currentModule === 'tabacaria') && (
+        <CommerceModuleView
+          modulo={currentModule}
+          activeView={activeView}
+          onNavigate={handleNavigate}
+        />
+      )}
+      {currentModule === 'prevention' && <PreventionCenterView onNavigate={handleNavigate} />}
+      {currentModule === 'warehousing' ? (
+        <WarehouseManagerView activeView={activeView} onNavigate={handleNavigate} />
+      ) : currentModule === 'fulfillment' ? (
+        <FulfillmentPipelineView activeView={activeView} onNavigate={handleNavigate} />
+      ) : ['control_tower', 'carriers', 'b2b_portal', 'ai_assistant'].includes(currentModule) ? (
+        <EnterprisePhaseHubView
+          currentModule={currentModule}
+          activeView={activeView}
+          onNavigate={handleNavigate}
+        />
+      ) : null}
+      {currentModule === 'master' && activeView === 'users' && <UsersView />}
+      {currentModule === 'master' && activeView === 'settings' && <SettingsView />}
+      {currentModule === 'master' &&
+        (activeView === 'master_dashboard' || !['users', 'settings'].includes(activeView)) &&
+        (isMaster ? <MasterDashboard /> : <SettingsView />)}
+    </>
+  );
+
+  // MM MOVIMENTA 5-Profile Independent Portals
+  if (portalProfile !== 'movilog_legacy') {
+    const activeVisualEnv = resolveVisualEnvironment({
+      isAuthenticated: Boolean(user),
+      currentPath,
+      portalProfile,
+      activeSection: mmSection,
+      activeLegacyModule: masterLegacyBridge?.module || null,
+    });
+
+    return (
+      <>
+        <MmWorkspaceShell
+          portalProfile={portalProfile}
+          visualEnvironment={activeVisualEnv}
+          activeSection={mmSection}
+          onSelectSection={(sec) => {
+            setMasterLegacyBridge(null);
+            setMmSection(sec);
+            if (isUnauthorizedPortalPath) {
+              navigateToPath(authorizedPath);
+            }
+          }}
+          activeLegacyModule={masterLegacyBridge?.module || null}
+          onNavigateLegacy={(mod, vw) => {
+            handleNavigate(mod, vw);
+            setMasterLegacyBridge({ module: mod, view: vw || 'overview' });
+          }}
+        >
+          {routeAccess.shouldRedirect ? (
+            <div className="min-h-[50vh] flex flex-col items-center justify-center gap-3 text-[#a6a2b5]">
+              <Loader2 className="w-7 h-7 animate-spin text-[#8b5cf6]" />
+              <span className="text-xs">Redirecionando para {authorizedPath}...</span>
+            </div>
+          ) : isUnauthorizedPortalPath ? (
+            <MmAccessDeniedView
+              attemptedPath={currentPath}
+              authorizedPath={authorizedPath}
+              verifiedProfileLabel={portalProfile}
+              onReturnAuthorized={() => navigateToPath(authorizedPath)}
+            />
+          ) : isSubscriptionExpired && !isMaster ? (
+            <div className="bg-[#111118] border border-rose-500/35 rounded-2xl p-8 text-center max-w-xl mx-auto my-12">
+              <div className="w-12 h-12 rounded-xl bg-rose-500/15 text-rose-400 flex items-center justify-center mx-auto mb-4 border border-rose-500/35">
+                <ShieldCheck className="w-6 h-6" />
+              </div>
+              <h3 className="text-lg font-bold text-white mb-2">Acesso Temporariamente Suspenso</h3>
+              <p className="text-xs text-[#a6a2b5] mb-6 leading-relaxed">
+                O período ou plano desta empresa expirou. Seus dados permanecem preservados.
+              </p>
+              <button
+                type="button"
+                onClick={() => setIsPlanModalOpen(true)}
+                className="px-5 py-2.5 bg-[#7c3aed] hover:bg-[#6d28d9] text-white font-bold rounded-xl text-xs transition"
+              >
+                Ver Planos e Regularização
+              </button>
+            </div>
+          ) : masterLegacyBridge && portalProfile === 'master_owner' ? (
+            renderPreservedMoviLogContent()
+          ) : (
+            <MmPortalShells
+              portalProfile={portalProfile}
+              activeSection={mmSection}
+              onSelectSection={(sec) => {
+                setMasterLegacyBridge(null);
+                setMmSection(sec);
+              }}
+            />
+          )}
+        </MmWorkspaceShell>
+
+        <LoginModal />
+        <MasterSetupModal />
         <PlanModal />
       </>
     );
@@ -184,7 +361,14 @@ const DashboardContent: React.FC = () => {
         activeView={activeView}
         onNavigate={handleNavigate}
       >
-        {isSubscriptionExpired && !isMaster ? (
+        {isUnauthorizedPortalPath ? (
+          <MmAccessDeniedView
+            attemptedPath={currentPath}
+            authorizedPath="/"
+            verifiedProfileLabel={user.role}
+            onReturnAuthorized={() => navigateToPath('/')}
+          />
+        ) : isSubscriptionExpired && !isMaster ? (
           <div className="bg-[#121024] border border-rose-500/30 rounded-3xl p-8 text-center max-w-xl mx-auto my-12 shadow-2xl">
             <div className="w-14 h-14 rounded-2xl bg-rose-500/20 text-rose-400 flex items-center justify-center mx-auto mb-4 border border-rose-500/40">
               <ShieldCheck className="w-7 h-7" />
@@ -202,132 +386,13 @@ const DashboardContent: React.FC = () => {
             </button>
           </div>
         ) : (
-          <>
-            {/* Dashboard MoviLog */}
-            {currentModule === 'dashboard' && (
-              <TheXLogDashboard onNavigate={handleNavigate} />
-            )}
-
-            {/* Routing & Deliveries Module */}
-            {currentModule === 'routing' && activeView === 'deliveries' && (
-              <DeliveriesView initialShowImport={false} initialShowManual={false} />
-            )}
-            {currentModule === 'routing' && activeView === 'create_manual' && (
-              <DeliveriesView initialShowImport={false} initialShowManual={true} />
-            )}
-            {currentModule === 'routing' && activeView === 'import' && (
-              <DeliveriesView initialShowImport={true} initialShowManual={false} />
-            )}
-            {currentModule === 'routing' && activeView === 'planner' && (
-              <DispatcherPlannerView />
-            )}
-            {currentModule === 'routing' && activeView === 'map' && (
-              <OperationalMapView />
-            )}
-            {currentModule === 'routing' && (activeView === 'fleet' || activeView === 'drivers') && (
-              <FleetView />
-            )}
-            {currentModule === 'routing' && activeView === 'clients' && (
-              <ClientsView />
-            )}
-            {currentModule === 'routing' && activeView === 'pod' && (
-              <ProofOfDeliveryView />
-            )}
-            {currentModule === 'routing' && activeView === 'occurrences' && (
-              <ExceptionsView />
-            )}
-            {currentModule === 'routing' && activeView === 'reports' && (
-              <ReportsView />
-            )}
-
-            {/* Driver App Mobile View */}
-            {currentModule === 'driver' && (
-              <DriverPanelView />
-            )}
-
-            {/* Logistics / Warehouse Module */}
-            {currentModule === 'logistica' && activeView === 'receipts' && (
-              <ReceiptsView />
-            )}
-            {currentModule === 'logistica' && activeView === 'inventory' && (
-              <InventoryView />
-            )}
-            {currentModule === 'logistica' && activeView === 'shipments' && (
-              <ShipmentsView />
-            )}
-
-            {/* Predial / Condo Module */}
-            {currentModule === 'predial' && activeView === 'packages' && (
-              <PackagesView />
-            )}
-            {currentModule === 'predial' && activeView === 'visitors' && (
-              <VisitorsView />
-            )}
-            {currentModule === 'predial' && activeView === 'units' && (
-              <UnitsView />
-            )}
-
-            {/* Fiscal Module */}
-            {currentModule === 'fiscal' && (
-              <FiscalView />
-            )}
-
-            {/* Financial Module */}
-            {currentModule === 'financial' && (
-              <FinancialView />
-            )}
-
-            {/* Commercial Modules: Adega & Tabacaria */}
-            {(currentModule === 'adega' || currentModule === 'tabacaria') && (
-              <CommerceModuleView
-                modulo={currentModule}
-                activeView={activeView}
-                onNavigate={handleNavigate}
-              />
-            )}
-
-            {/* MoviLog Inteligente — Central de Prevenção */}
-            {currentModule === 'prevention' && (
-              <PreventionCenterView onNavigate={handleNavigate} />
-            )}
-
-            {/* Ecossistema Enterprise (Infracommerce Standard) */}
-            {currentModule === 'warehousing' ? (
-              <WarehouseManagerView
-                activeView={activeView}
-                onNavigate={handleNavigate}
-              />
-            ) : currentModule === 'fulfillment' ? (
-              <FulfillmentPipelineView
-                activeView={activeView}
-                onNavigate={handleNavigate}
-              />
-            ) : ['control_tower', 'carriers', 'b2b_portal', 'ai_assistant'].includes(currentModule) ? (
-              <EnterprisePhaseHubView
-                currentModule={currentModule}
-                activeView={activeView}
-                onNavigate={handleNavigate}
-              />
-            ) : null}
-
-            {/* Master & Company Admin */}
-            {currentModule === 'master' && activeView === 'users' && (
-              <UsersView />
-            )}
-            {currentModule === 'master' && activeView === 'settings' && (
-              <SettingsView />
-            )}
-            {currentModule === 'master' && (activeView === 'master_dashboard' || (!['users', 'settings'].includes(activeView))) && (
-              isMaster ? <MasterDashboard /> : <SettingsView />
-            )}
-          </>
+          renderPreservedMoviLogContent()
         )}
       </TheXLogLayout>
 
       {/* Global Modals */}
       <LoginModal />
       <MasterSetupModal />
-      <RegisterModal />
       <PlanModal />
     </>
   );

@@ -2,44 +2,209 @@
 
 @layer base {
   :root {
-    --bg-canvas: #17171D;
-    --bg-sidebar: #1D1B24;
-    --bg-panel: #25222D;
-    --border-color: #393442;
-    --violet-primary: #8B5CF6;
-    --violet-intense: #7C3AED;
-    --lavender: #C4B5FD;
-    --emerald-primary: #10B981;
-    --emerald-soft: #A7F3D0;
-    --text-primary: #F5F3FA;
-    --text-secondary: #AAA6B5;
-    --color-error: #EF4444;
+    --mm-bg-obsidian: #07070b;
+    --mm-bg-graphite: #111118;
+    --mm-bg-surface: #181822;
+    --mm-border: #282636;
+    --mm-violet: #7c3aed;
+    --mm-violet-bright: #8b5cf6;
+    --mm-lavender: #c4b5fd;
+    --mm-emerald: #10b981;
+    --mm-text-primary: #f5f3fa;
+    --mm-text-secondary: #a6a2b5;
+
+    /* Legacy MoviLog CSS var aliases */
+    --bg-canvas: #07070b;
+    --bg-sidebar: #111118;
+    --bg-panel: #181822;
+    --border-color: #282636;
+    --violet-primary: #8b5cf6;
+    --violet-intense: #7c3aed;
+    --lavender: #c4b5fd;
+    --emerald-primary: #10b981;
+    --emerald-soft: #a7f3d0;
+    --text-primary: #f5f3fa;
+    --text-secondary: #a6a2b5;
+    --color-error: #ef4444;
   }
 
   body {
-    background-color: #17171D;
-    color: #F5F3FA;
+    background-color: #07070b;
+    color: #f5f3fa;
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    letter-spacing: 0.005em;
   }
 }
 
-/* Custom scrollbars matching the graphite & violet theme */
+.font-display {
+  font-family: 'Barlow Condensed', 'Plus Jakarta Sans', sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes mmReveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.mm-reveal {
+  animation: mmReveal 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mm-reveal {
+    animation: none;
+  }
+}
+
+/* ============================================================
+   3D Chrome & Neon Violet Brand Wordmarks
+   ============================================================ */
+@keyframes brandChromeSweep {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes brandGlowPulse {
+  0%, 100% {
+    filter: drop-shadow(0 2px 0 #1b102d) drop-shadow(0 4px 0 #090510) drop-shadow(0 0 14px rgba(139, 92, 246, 0.45));
+  }
+  50% {
+    filter: drop-shadow(0 2px 0 #261447) drop-shadow(0 4px 0 #090510) drop-shadow(0 0 22px rgba(96, 165, 250, 0.55));
+  }
+}
+
+.brand-3d-wordmark {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  font-family: 'Barlow Condensed', 'Plus Jakarta Sans', sans-serif;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: 0.95;
+  transform-style: preserve-3d;
+  animation: brandGlowPulse 6s ease-in-out infinite;
+}
+
+.brand-3d-mm {
+  position: relative;
+  background-image: linear-gradient(
+    115deg,
+    #ffffff 0%,
+    #f5f3ff 18%,
+    #e2e8f0 30%,
+    #c4b5fd 44%,
+    #a855f7 56%,
+    #60a5fa 68%,
+    #ffffff 82%,
+    #ddd6fe 100%
+  );
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 0.5px rgba(255, 255, 255, 0.35);
+  animation: brandChromeSweep 7.5s ease-in-out infinite;
+}
+
+.brand-3d-movi {
+  position: relative;
+  background-image: linear-gradient(
+    112deg,
+    #ffffff 0%,
+    #f8fafc 24%,
+    #cbd5e1 38%,
+    #ddd6fe 52%,
+    #93c5fd 64%,
+    #ffffff 80%,
+    #e2e8f0 100%
+  );
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 0.5px rgba(255, 255, 255, 0.38);
+  animation: brandChromeSweep 7s ease-in-out infinite;
+}
+
+.brand-3d-log {
+  position: relative;
+  background-image: linear-gradient(
+    112deg,
+    #e9d5ff 0%,
+    #a855f7 22%,
+    #7c3aed 40%,
+    #60a5fa 56%,
+    #f5f3ff 70%,
+    #8b5cf6 86%,
+    #c4b5fd 100%
+  );
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 0.5px rgba(196, 181, 253, 0.45);
+  animation: brandChromeSweep 7s ease-in-out infinite;
+  animation-delay: -1.2s;
+}
+
+.brand-3d-depth-layer {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  color: #160c2b;
+  text-shadow:
+    0 1px 0 #2e1065,
+    0 2px 0 #1e0b42,
+    0 3px 0 #0d061c,
+    0 6px 14px rgba(124, 58, 237, 0.55);
+  pointer-events: none;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-3d-wordmark,
+  .brand-3d-mm,
+  .brand-3d-movi,
+  .brand-3d-log {
+    animation: none !important;
+    background-position: 25% 50%;
+  }
+}
+
+/* Custom scrollbars matching the obsidian, graphite & violet theme */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #17171D;
+  background: #07070b;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #393442;
+  background: #282636;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #7C3AED;
+  background: #7c3aed;
 }
 
 /* Print Styles for Receipts, PODs, and Reports */
@@ -49,7 +214,6 @@
     color: #000000 !important;
   }
 
-  /* Hide navigation, sidebars and headers when printing */
   header,
   aside,
   nav,
@@ -62,10 +226,8 @@
     padding-left: 0 !important;
   }
 
-  /* Force background colors and borders for printing */
   * {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
 }
-

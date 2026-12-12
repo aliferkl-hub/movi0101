@@ -22,7 +22,14 @@ async function startServer() {
   const hasDist = fs.existsSync(path.join(distPath, 'index.html'));
   const isProd = process.env.NODE_ENV === 'production' && hasDist;
 
-  app.use(express.json({ limit: '10mb' }));
+  app.use(
+    express.json({
+      limit: '10mb',
+      verify: (req, _res, buf) => {
+        (req as express.Request & { rawBody?: Buffer }).rawBody = buf;
+      },
+    })
+  );
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
   // Basic Healthcheck for Cloud Run probes (no eager DB startup probe)
@@ -38,14 +45,44 @@ async function startServer() {
 
   // API Routes
   app.use('/api', apiRouter);
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'Endpoint de API não encontrado.' });
+  });
 
   // Vite integration in dev, or static files if production build exists
   if (!isProd) {
+    const isHmrDisabled = process.env.DISABLE_HMR === 'true';
     const vite = await createViteServer({
+      plugins: isHmrDisabled
+        ? [
+            {
+              name: 'movilog-disable-vite-hmr-client-ws',
+              enforce: 'post',
+              transform(code, id) {
+                const normalizedId = id.replace(/\\/g, '/');
+                if (
+                  (normalizedId.includes('vite/dist/client/client.mjs') ||
+                    normalizedId.includes('/@vite/client')) &&
+                  code.includes('transport.connect(createHMRHandler(handleMessage))')
+                ) {
+                  return {
+                    code: code.replace(
+                      'transport.connect(createHMRHandler(handleMessage))',
+                      'void 0 /* HMR WebSocket disabled via DISABLE_HMR=true */'
+                    ),
+                    map: null,
+                  };
+                }
+                return null;
+              },
+            },
+          ]
+        : [],
       server: {
         middlewareMode: true,
         allowedHosts: true,
-        hmr: process.env.DISABLE_HMR === 'true' ? false : { server: httpServer },
+        hmr: isHmrDisabled ? false : { server: httpServer },
+        ws: isHmrDisabled ? false : { server: httpServer },
       },
       appType: 'spa',
     });
@@ -57,6 +94,36 @@ async function startServer() {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
+
+  // Centralized JSON error handling middleware (malformed JSON 400 & sanitized 500)
+  app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (res.headersSent) {
+      next(err);
+      return;
+    }
+
+    const httpErr = err as { type?: string; status?: number; statusCode?: number; message?: string };
+    const isMalformedJson =
+      httpErr?.type === 'entity.parse.failed' ||
+      (err instanceof SyntaxError && (httpErr?.status === 400 || httpErr?.statusCode === 400) && 'body' in err);
+
+    if (isMalformedJson) {
+      res.status(400).json({ error: 'Payload JSON inválido ou malformado.' });
+      return;
+    }
+
+    console.error(`[MoviLog Error] ${req.method} ${req.originalUrl}:`, err);
+    const status =
+      typeof err?.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 500
+        ? err.statusCode
+        : 500;
+    res.status(status).json({
+      error:
+        status < 500 && typeof err?.message === 'string' && err.message.trim()
+          ? err.message
+          : 'Erro interno no processamento da requisição.',
+    });
+  });
 
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`MoviLog iniciado na porta ${PORT} (persistência: ${getPersistenceMode()})`);

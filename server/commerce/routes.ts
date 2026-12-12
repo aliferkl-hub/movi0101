@@ -33,8 +33,30 @@ interface AuthRequest extends Request {
   company?: any;
 }
 
-const ALLOWED_COMMERCE_ROLES = ['master_owner', 'company_admin', 'operator', 'dispatcher', 'financial'];
-const MANAGER_COMMERCE_ROLES = ['master_owner', 'company_admin', 'financial', 'dispatcher'];
+const ALLOWED_COMMERCE_ROLES = [
+  'master_owner',
+  'company_admin',
+  'operator',
+  'dispatcher',
+  'financial',
+  'mansao_maromba',
+  'distribuidor',
+  'representante',
+  'lojista',
+];
+const NON_LOJISTA_COMMERCE_ROLES = [
+  'master_owner',
+  'company_admin',
+  'operator',
+  'dispatcher',
+  'financial',
+  'mansao_maromba',
+  'distribuidor',
+  'representante',
+];
+const MANAGER_COMMERCE_ROLES = ['master_owner', 'company_admin', 'financial', 'dispatcher', 'mansao_maromba'];
+const LOJISTA_ALLOWED_COMMERCE_PATH = /^\/(orders(\/.*)?|customers\/?|catalog\/?)$/;
+const REPRESENTANTE_ALLOWED_COMMERCE_PATH = /^\/(radar\/?|smart-stock\/?|alerts(\/.*)?|orders(\/.*)?|customers(\/[^/]+)?|catalog\/?)$/;
 
 export function createCommerceEvolutionRouter(deps: {
   authenticate: RequestHandler;
@@ -160,6 +182,23 @@ export function createCommerceEvolutionRouter(deps: {
 
   // All remaining routes require authentication + active subscription + commercial role
   router.use(authenticate, checkSubscription, requireCommerceRole(ALLOWED_COMMERCE_ROLES));
+  router.use((req: AuthRequest, res: Response, next: NextFunction) => {
+    if (req.user?.role === 'lojista' && !LOJISTA_ALLOWED_COMMERCE_PATH.test(req.path)) {
+      res.status(403).json({
+        error:
+          'Seu perfil de lojista não possui permissão para acessar esta operação administrativa ou analítica do módulo comercial.',
+      });
+      return;
+    }
+    if (req.user?.role === 'representante' && !REPRESENTANTE_ALLOWED_COMMERCE_PATH.test(req.path)) {
+      res.status(403).json({
+        error:
+          'Seu perfil de representante comercial não possui permissão para acessar esta operação financeira ou administrativa.',
+      });
+      return;
+    }
+    next();
+  });
 
   // =========================================================================
   // FASE 1 — RADAR MOVILOG, ESTOQUE INTELIGENTE, REPOSIÇÃO E ALERTAS
@@ -1649,7 +1688,10 @@ export function createCommerceEvolutionRouter(deps: {
     res.status(201).json({ success: true, message: 'Cliente cadastrado com sucesso!', customer });
   });
 
-  router.put('/customers/:id', (req: AuthRequest, res: Response) => {
+  router.put(
+    '/customers/:id',
+    requireCommerceRole(NON_LOJISTA_COMMERCE_ROLES),
+    (req: AuthRequest, res: Response) => {
     ensureCollections();
     const companyId = getEffectiveCompanyId(req);
     const { id } = req.params;

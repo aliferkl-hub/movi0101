@@ -77,6 +77,15 @@ import { geocodeAddress, calculateDistanceKm } from './geocoding.ts';
 import { generateBacenPixPayload, createPixChargeQrCode, getPixProviderStatus } from './pix.ts';
 import { GatewayFactory } from './payment_gateways/GatewayFactory.ts';
 import { createCommerceEvolutionRouter } from './commerce/routes.ts';
+import {
+  resolveServerPortalProfile,
+  getPermissionsForUser,
+  getAllowedModulesForUser,
+  ensureMansaoMarombaTenant,
+  findMansaoMarombaTenant,
+  isSelectableMmProfile,
+  MANSAO_MAROMBA_TENANT_ID,
+} from './mmMovimenta.ts';
 
 export const apiRouter = express.Router();
 
@@ -1296,7 +1305,7 @@ apiRouter.post('/auth/first-access', async (req: Request, res: Response, next: N
 // Standard Login
 apiRouter.post('/auth/login', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { email, password } = req.body;
+    const { email, password, requestedProfile } = req.body;
     if (!email || !password) {
       res.status(400).json({ error: 'E-mail e senha são obrigatórios' });
       return;
@@ -1322,7 +1331,59 @@ apiRouter.post('/auth/login', async (req: Request, res: Response, next: NextFunc
       return;
     }
 
+    const portalProfile = resolveServerPortalProfile(user);
+    const permissions = getPermissionsForUser(user);
+
+    if (typeof requestedProfile === 'string' && requestedProfile.trim()) {
+      const normalizedRequested = requestedProfile.trim().toLowerCase();
+      if (!isSelectableMmProfile(normalizedRequested) || normalizedRequested !== portalProfile) {
+        await db.logAudit({
+          userId: user.id,
+          userEmail: user.email,
+          userName: user.name,
+          companyId: user.companyId || undefined,
+          acao: 'LOGIN_PERFIL_BLOQUEADO',
+          detalhes: `Tentativa de login com perfil '${normalizedRequested}' negada para conta com perfil '${portalProfile}'.`,
+          ip: req.ip,
+        });
+        res.status(403).json({
+          error: 'O perfil selecionado no acesso não corresponde ao perfil autorizado desta conta no servidor.',
+          code: 'PROFILE_MISMATCH',
+          verifiedProfile: portalProfile,
+        });
+        return;
+      }
+    }
+
     const company = user.companyId ? db.companies.find(c => c.id === user.companyId) : null;
+
+    if (portalProfile === 'mansao_maromba') {
+      const mmTenant = findMansaoMarombaTenant();
+      if (!mmTenant || !user.companyId || user.companyId !== mmTenant.id || !company) {
+        await db.logAudit({
+          userId: user.id,
+          userEmail: user.email,
+          userName: user.name,
+          companyId: user.companyId || undefined,
+          acao: 'LOGIN_TENANT_MANSAO_INVALIDO',
+          detalhes: `Login bloqueado para perfil mansao_maromba sem vínculo válido com tenant_mansao_maromba (companyId atual: ${user.companyId || 'null'}).`,
+          ip: req.ip,
+        });
+        res.status(403).json({
+          error: 'Usuário Mansão Maromba sem vínculo válido com o tenant oficial Mansão Maromba. Regularize o vínculo no painel Master Owner > Usuários.',
+          code: 'TENANT_LINK_INVALID',
+        });
+        return;
+      }
+      if (company.statusCadastro === 'suspenso' || company.statusCadastro === 'encerrado') {
+        res.status(403).json({
+          error: 'Tenant Mansão Maromba suspenso ou encerrado pelo administrador.',
+          code: 'TENANT_INACTIVE',
+        });
+        return;
+      }
+    }
+
     const token = await createSessionAsync(user.id);
 
     await db.logAudit({
@@ -1332,7 +1393,7 @@ apiRouter.post('/auth/login', async (req: Request, res: Response, next: NextFunc
       companyId: company?.id,
       companyName: company?.nomeFantasia,
       acao: 'LOGIN',
-      detalhes: `Usuário efetuou login (${user.role})`,
+      detalhes: `Usuário efetuou login (${user.role} / ${portalProfile})`,
       ip: req.ip
     });
 
@@ -1343,7 +1404,9 @@ apiRouter.post('/auth/login', async (req: Request, res: Response, next: NextFunc
         email: user.email,
         name: user.name,
         role: user.role,
-        companyId: user.companyId
+        companyId: user.companyId,
+        portalProfile,
+        permissions,
       },
       company
     });
@@ -1374,7 +1437,9 @@ apiRouter.get('/auth/me', authenticate, async (req: AuthRequest, res: Response, 
         name: user.name,
         role: user.role,
         companyId: user.companyId,
-        phone: user.phone
+        phone: user.phone,
+        portalProfile: resolveServerPortalProfile(user),
+        permissions: getPermissionsForUser(user),
       },
       company,
       systemConfig: {
@@ -1396,6 +1461,105 @@ apiRouter.post('/auth/logout', authenticate, async (req: AuthRequest, res: Respo
       await destroySessionAsync(authHeader.substring(7));
     }
     res.json({ message: 'Sessão encerrada com sucesso' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// MM MOVIMENTA Context & Portal Authorization
+apiRouter.get('/mm/context', authenticate, (req: AuthRequest, res: Response) => {
+  const user = req.user!;
+  const portalProfile = resolveServerPortalProfile(user);
+  const permissions = getPermissionsForUser(user);
+  const allowedModules = getAllowedModulesForUser(user);
+  const canViewMmTenant = portalProfile === 'master_owner' || portalProfile === 'mansao_maromba';
+  const mmTenant = canViewMmTenant ? findMansaoMarombaTenant() : null;
+
+  res.json({
+    portalProfile,
+    role: user.role,
+    permissions,
+    allowedModules,
+    company: req.company || null,
+    mansaoMarombaTenant: mmTenant
+      ? {
+          id: mmTenant.id,
+          nomeFantasia: mmTenant.nomeFantasia,
+          statusCadastro: mmTenant.statusCadastro,
+          statusAssinatura: mmTenant.statusAssinatura,
+        }
+      : null,
+  });
+});
+
+apiRouter.get('/mm/portal/:profile', authenticate, async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const user = req.user!;
+    const rawProfile = typeof req.params.profile === 'string' ? req.params.profile.trim().toLowerCase() : '';
+    const serverProfile = resolveServerPortalProfile(user);
+
+    if (!isSelectableMmProfile(rawProfile)) {
+      res.status(400).json({
+        authorized: false,
+        error: 'Portal solicitado inválido.',
+        verifiedProfile: serverProfile,
+      });
+      return;
+    }
+
+    if (rawProfile !== serverProfile) {
+      await db.logAudit({
+        userId: user.id,
+        userEmail: user.email,
+        userName: user.name,
+        companyId: req.company?.id,
+        companyName: req.company?.nomeFantasia,
+        acao: 'BLOQUEIO_PORTAL_NAO_AUTORIZADO',
+        detalhes: `Acesso negado ao portal '${rawProfile}' para perfil autenticado '${serverProfile}'.`,
+        ip: req.ip,
+      });
+      res.status(403).json({
+        authorized: false,
+        error: 'Acesso restrito pelo servidor: o portal solicitado não pertence ao seu perfil autenticado.',
+        verifiedProfile: serverProfile,
+        requestedProfile: rawProfile,
+      });
+      return;
+    }
+
+    const mmTenant = findMansaoMarombaTenant();
+    if (
+      serverProfile === 'mansao_maromba' &&
+      (!mmTenant || !user.companyId || user.companyId !== mmTenant.id || !req.company)
+    ) {
+      await db.logAudit({
+        userId: user.id,
+        userEmail: user.email,
+        userName: user.name,
+        companyId: user.companyId || undefined,
+        acao: 'BLOQUEIO_TENANT_MANSAO_INVALIDO',
+        detalhes: `Acesso ao portal mansao_maromba negado por ausência de vínculo válido com o tenant oficial.`,
+        ip: req.ip,
+      });
+      res.status(403).json({
+        authorized: false,
+        error: 'Acesso restrito: conta Mansão Maromba sem vínculo válido com o tenant oficial.',
+        verifiedProfile: serverProfile,
+      });
+      return;
+    }
+
+    const canViewMmTenant = serverProfile === 'master_owner' || serverProfile === 'mansao_maromba';
+    res.json({
+      authorized: true,
+      portalProfile: serverProfile,
+      role: user.role,
+      permissions: getPermissionsForUser(user),
+      allowedModules: getAllowedModulesForUser(user),
+      company: req.company || null,
+      mansaoMarombaTenantConfigured: Boolean(mmTenant),
+      mansaoMarombaTenantId: canViewMmTenant ? (mmTenant?.id || null) : null,
+    });
   } catch (err) {
     next(err);
   }
@@ -1791,6 +1955,23 @@ apiRouter.get('/master/stats', authenticate, requireMaster, (req: AuthRequest, r
 // Master: List all companies
 apiRouter.get('/master/companies', authenticate, requireMaster, (req: AuthRequest, res: Response) => {
   res.json({ companies: db.companies });
+});
+
+// Master: Ensure Mansão Maromba Tenant exists
+apiRouter.post('/master/mm/ensure-tenant', authenticate, requireMaster, async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const { tenant, created } = await ensureMansaoMarombaTenant(req.user!);
+    res.json({
+      success: true,
+      created,
+      message: created
+        ? 'Tenant Mansão Maromba estruturado com sucesso.'
+        : 'Tenant Mansão Maromba já está configurado.',
+      tenant,
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // Master: Update company (extend demo, change status, alter plan)
@@ -4669,112 +4850,341 @@ apiRouter.put('/company/profile', authenticate, checkSubscription, (req: AuthReq
 
 // List users of company
 apiRouter.get('/company/users', authenticate, checkSubscription, (req: AuthRequest, res: Response) => {
-  const companyId = isOfficialMasterOwner(req.user, db.systemConfig) && req.query.companyId
-    ? (req.query.companyId as string)
+  const isMasterActor = isOfficialMasterOwner(req.user, db.systemConfig);
+  if (isMasterActor && req.query.all === 'true') {
+    const users = db.users
+      .filter(u => !isOfficialMasterOwner(u, db.systemConfig))
+      .map(u => {
+        const comp = u.companyId ? db.companies.find(c => c.id === u.companyId) : null;
+        return {
+          id: u.id,
+          email: u.email,
+          name: u.name,
+          role: u.role,
+          companyId: u.companyId,
+          companyName: comp?.nomeFantasia || null,
+          phone: u.phone,
+          active: u.active,
+          mustSetPassword: Boolean(u.mustSetPassword),
+          createdAt: u.createdAt
+        };
+      });
+    res.json({ users });
+    return;
+  }
+
+  if (isMasterActor && !req.query.companyId && db.companies.length === 0) {
+    res.json({ users: [] });
+    return;
+  }
+
+  const companyId = isMasterActor && req.query.companyId
+    ? String(req.query.companyId)
     : getEffectiveCompanyId(req);
 
   const users = db.users
     .filter(u => u.companyId === companyId)
-    .map(u => ({
-      id: u.id,
-      email: u.email,
-      name: u.name,
-      role: u.role,
-      phone: u.phone,
-      active: u.active,
-      createdAt: u.createdAt
-    }));
+    .map(u => {
+      const comp = u.companyId ? db.companies.find(c => c.id === u.companyId) : null;
+      return {
+        id: u.id,
+        email: u.email,
+        name: u.name,
+        role: u.role,
+        companyId: u.companyId,
+        companyName: comp?.nomeFantasia || null,
+        phone: u.phone,
+        active: u.active,
+        mustSetPassword: Boolean(u.mustSetPassword),
+        createdAt: u.createdAt
+      };
+    });
 
   res.json({ users });
 });
 
-// Register user for company (e.g. driver or dispatcher)
-apiRouter.post('/company/users', authenticate, checkSubscription, (req: AuthRequest, res: Response) => {
-  if (!isOfficialMasterOwner(req.user, db.systemConfig) && req.user!.role !== 'company_admin') {
-    res.status(403).json({ error: 'Permissão negada. Apenas administradores ou Master Owner podem cadastrar usuários.' });
-    return;
-  }
-
-  const requestedCompanyId =
-    isOfficialMasterOwner(req.user, db.systemConfig) && req.body?.companyId && typeof req.body.companyId === 'string'
-      ? req.body.companyId.trim()
-      : getEffectiveCompanyId(req);
-
-  if (!db.companies.some(c => c.id === requestedCompanyId)) {
-    res.status(404).json({ error: 'Empresa de destino não encontrada.' });
-    return;
-  }
-  const companyId = requestedCompanyId;
-
-  const { name, email, password, role, phone } = req.body;
-
-  if (!name || !email || !password || !role) {
-    res.status(400).json({ error: 'Nome, e-mail, senha e perfil são obrigatórios.' });
-    return;
-  }
-
-  if (String(role).trim().toLowerCase() === 'master_owner') {
-    res.status(403).json({ error: 'Não é permitido criar ou atribuir privilégios Master Owner.' });
-    return;
-  }
-
-  const allowedCompanyRoles = ['company_admin', 'dispatcher', 'driver', 'operator', 'concierge', 'financial', 'client', 'viewer'];
-  if (!allowedCompanyRoles.includes(role)) {
-    res.status(400).json({ error: 'Perfil de acesso inválido ou não permitido para cadastro via empresa.' });
-    return;
-  }
-
-  const cleanEmail = String(email).trim().toLowerCase();
-  if (
-    cleanEmail === ORIGINAL_MASTER_OWNER_EMAIL.toLowerCase() ||
-    cleanEmail === getOfficialMasterEmailNormalized(db.systemConfig)
-  ) {
-    res.status(403).json({ error: 'Este e-mail pertence à conta oficial Master Owner.' });
-    return;
-  }
-  const exists = db.users.find(u => u.email.toLowerCase() === cleanEmail);
-  if (exists) {
-    res.status(409).json({ error: 'Já existe um usuário cadastrado com este e-mail.' });
-    return;
-  }
-
-  const { hash, salt } = hashPassword(password);
-  const newUser: User = {
-    id: crypto.randomUUID(),
-    email: cleanEmail,
-    name: String(name).trim(),
-    passwordHash: hash,
-    salt,
-    role,
-    companyId,
-    phone: phone ? String(phone).trim() : '',
-    active: true,
-    createdAt: new Date().toISOString()
-  };
-
-  db.users.push(newUser);
-  db.save();
-
-  db.logAudit({
-    userId: req.user!.id,
-    userEmail: req.user!.email,
-    userName: req.user!.name,
-    companyId,
-    acao: 'CRIACAO_USUARIO_EMPRESA',
-    detalhes: `Usuário ${newUser.name} (${newUser.email}) cadastrado com perfil ${newUser.role}`,
-    ip: req.ip
-  });
-
-  res.status(201).json({
-    message: 'Usuário cadastrado com sucesso',
-    user: {
-      id: newUser.id,
-      name: newUser.name,
-      email: newUser.email,
-      role: newUser.role,
-      phone: newUser.phone
+// Register user for company or MM Movimenta portal (Master Owner may provision MM portal roles)
+apiRouter.post('/company/users', authenticate, checkSubscription, async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const isMasterActor = isOfficialMasterOwner(req.user, db.systemConfig);
+    if (!isMasterActor && req.user!.role !== 'company_admin') {
+      res.status(403).json({ error: 'Permissão negada. Apenas administradores ou Master Owner podem cadastrar usuários.' });
+      return;
     }
-  });
+
+    const { name, email, password, role, phone } = req.body;
+
+    if (!name || !email || !password || !role) {
+      res.status(400).json({ error: 'Nome, e-mail, senha e perfil são obrigatórios.' });
+      return;
+    }
+
+    if (typeof password !== 'string' || password.length < 6) {
+      res.status(400).json({ error: 'A senha inicial deve ter pelo menos 6 caracteres.' });
+      return;
+    }
+
+    const normalizedRole = String(role).trim().toLowerCase() as UserRole;
+    if (normalizedRole === 'master_owner') {
+      res.status(403).json({ error: 'Não é permitido criar ou atribuir privilégios Master Owner.' });
+      return;
+    }
+
+    const allowedCompanyRoles = ['company_admin', 'dispatcher', 'driver', 'operator', 'concierge', 'financial', 'client', 'viewer'];
+    const masterOnlyPortalRoles = ['mansao_maromba', 'distribuidor', 'representante', 'lojista'];
+
+    if (masterOnlyPortalRoles.includes(normalizedRole) && !isMasterActor) {
+      res.status(403).json({ error: 'Apenas o Master Owner pode provisionar usuários de portais MM Movimenta.' });
+      return;
+    }
+
+    if (!allowedCompanyRoles.includes(normalizedRole) && !(isMasterActor && masterOnlyPortalRoles.includes(normalizedRole))) {
+      res.status(400).json({ error: 'Perfil de acesso inválido ou não permitido para cadastro via empresa.' });
+      return;
+    }
+
+    const cleanEmail = String(email).trim().toLowerCase();
+    if (
+      cleanEmail === ORIGINAL_MASTER_OWNER_EMAIL.toLowerCase() ||
+      cleanEmail === getOfficialMasterEmailNormalized(db.systemConfig)
+    ) {
+      res.status(403).json({ error: 'Este e-mail pertence à conta oficial Master Owner.' });
+      return;
+    }
+    const exists = db.users.find(u => u.email.toLowerCase() === cleanEmail);
+    if (exists) {
+      res.status(409).json({ error: 'Já existe um usuário cadastrado com este e-mail.' });
+      return;
+    }
+
+    const rawBodyCompanyId =
+      isMasterActor && req.body?.companyId && typeof req.body.companyId === 'string'
+        ? req.body.companyId.trim()
+        : '';
+
+    let companyId = '';
+    if (normalizedRole === 'mansao_maromba') {
+      const existingMmTenant = findMansaoMarombaTenant();
+      if (
+        rawBodyCompanyId &&
+        rawBodyCompanyId !== MANSAO_MAROMBA_TENANT_ID &&
+        (!existingMmTenant || rawBodyCompanyId !== existingMmTenant.id)
+      ) {
+        res.status(400).json({
+          error: 'Usuários com perfil mansao_maromba devem ser vinculados exclusivamente ao tenant oficial Mansão Maromba.',
+        });
+        return;
+      }
+      const { tenant: mmTenant } = await ensureMansaoMarombaTenant(req.user!);
+      companyId = mmTenant.id;
+    } else {
+      const requestedCompanyId = isMasterActor && rawBodyCompanyId ? rawBodyCompanyId : getEffectiveCompanyId(req);
+      if (!db.companies.some(c => c.id === requestedCompanyId)) {
+        res.status(404).json({ error: 'Empresa de destino não encontrada.' });
+        return;
+      }
+      companyId = requestedCompanyId;
+    }
+
+    const { hash, salt } = hashPassword(password);
+    const newUser: User = {
+      id: crypto.randomUUID(),
+      email: cleanEmail,
+      name: String(name).trim(),
+      passwordHash: hash,
+      salt,
+      role: normalizedRole,
+      companyId,
+      phone: phone ? String(phone).trim() : '',
+      active: true,
+      mustSetPassword: false,
+      createdAt: new Date().toISOString()
+    };
+
+    db.users.push(newUser);
+    await db.save();
+
+    await db.logAudit({
+      userId: req.user!.id,
+      userEmail: req.user!.email,
+      userName: req.user!.name,
+      companyId,
+      acao: 'CRIACAO_USUARIO_EMPRESA',
+      detalhes: `Usuário ${newUser.name} (${newUser.email}) cadastrado com perfil ${newUser.role} no tenant ${companyId}`,
+      ip: req.ip
+    });
+
+    res.status(201).json({
+      message: 'Usuário cadastrado com sucesso',
+      user: {
+        id: newUser.id,
+        name: newUser.name,
+        email: newUser.email,
+        role: newUser.role,
+        companyId: newUser.companyId,
+        phone: newUser.phone,
+        active: newUser.active,
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Master Owner: List users across tenants (read-only sanitized projection)
+apiRouter.get('/master/users', authenticate, requireMaster, (req: AuthRequest, res: Response) => {
+  const filterCompanyId = typeof req.query.companyId === 'string' ? req.query.companyId.trim() : '';
+  const filterRole = typeof req.query.role === 'string' ? req.query.role.trim().toLowerCase() : '';
+
+  const users = db.users
+    .filter(u => !isOfficialMasterOwner(u, db.systemConfig))
+    .filter(u => !filterCompanyId || u.companyId === filterCompanyId)
+    .filter(u => !filterRole || u.role === filterRole)
+    .map(u => {
+      const comp = u.companyId ? db.companies.find(c => c.id === u.companyId) : null;
+      return {
+        id: u.id,
+        email: u.email,
+        name: u.name,
+        role: u.role,
+        companyId: u.companyId,
+        companyName: comp?.nomeFantasia || null,
+        phone: u.phone,
+        active: u.active,
+        mustSetPassword: Boolean(u.mustSetPassword),
+        createdAt: u.createdAt,
+      };
+    });
+
+  res.json({ users });
+});
+
+// Master Owner: Update non-master user link, role, status, or reset initial password (without duplicates)
+apiRouter.patch('/master/users/:id', authenticate, requireMaster, async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const target = db.users.find(u => u.id === req.params.id);
+    if (!target) {
+      res.status(404).json({ error: 'Usuário não encontrado.' });
+      return;
+    }
+    if (isOfficialMasterOwner(target, db.systemConfig)) {
+      res.status(403).json({ error: 'A conta oficial Master Owner não pode ser alterada por esta rota.' });
+      return;
+    }
+
+    const { name, phone, role, companyId, active, password } = req.body || {};
+
+    const allowedRoles = [
+      'mansao_maromba',
+      'distribuidor',
+      'representante',
+      'lojista',
+      'company_admin',
+      'dispatcher',
+      'driver',
+      'operator',
+      'concierge',
+      'financial',
+      'client',
+      'viewer',
+    ];
+
+    let nextRole = target.role;
+    if (role !== undefined) {
+      const normalizedRole = String(role).trim().toLowerCase() as UserRole;
+      if (normalizedRole === 'master_owner') {
+        res.status(403).json({ error: 'Não é permitido atribuir privilégios Master Owner.' });
+        return;
+      }
+      if (!allowedRoles.includes(normalizedRole)) {
+        res.status(400).json({ error: 'Perfil de acesso inválido.' });
+        return;
+      }
+      nextRole = normalizedRole;
+    }
+
+    let nextCompanyId = target.companyId;
+    if (nextRole === 'mansao_maromba') {
+      const existingMmTenant = findMansaoMarombaTenant();
+      if (
+        typeof companyId === 'string' &&
+        companyId.trim() &&
+        companyId.trim() !== MANSAO_MAROMBA_TENANT_ID &&
+        (!existingMmTenant || companyId.trim() !== existingMmTenant.id)
+      ) {
+        res.status(400).json({
+          error: 'Usuários com perfil mansao_maromba devem permanecer vinculados exclusivamente ao tenant Mansão Maromba.',
+        });
+        return;
+      }
+      const { tenant: mmTenant } = await ensureMansaoMarombaTenant(req.user!);
+      nextCompanyId = mmTenant.id;
+    } else if (companyId !== undefined) {
+      const trimmedCid = typeof companyId === 'string' ? companyId.trim() : '';
+      if (!trimmedCid || !db.companies.some(c => c.id === trimmedCid)) {
+        res.status(404).json({ error: 'Empresa / tenant de destino não encontrado.' });
+        return;
+      }
+      nextCompanyId = trimmedCid;
+    }
+
+    if (typeof name === 'string' && name.trim()) {
+      target.name = name.trim();
+    }
+    if (typeof phone === 'string') {
+      target.phone = phone.trim();
+    }
+    target.role = nextRole;
+    target.companyId = nextCompanyId;
+    if (typeof active === 'boolean') {
+      target.active = active;
+    }
+
+    let passwordUpdated = false;
+    if (typeof password === 'string' && password.length > 0) {
+      if (password.length < 6) {
+        res.status(400).json({ error: 'A senha deve ter pelo menos 6 caracteres.' });
+        return;
+      }
+      const { hash, salt } = hashPassword(password);
+      target.passwordHash = hash;
+      target.salt = salt;
+      target.mustSetPassword = false;
+      passwordUpdated = true;
+      await revokeAllUserSessionsAsync(target.id);
+    }
+
+    await db.save();
+
+    await db.logAudit({
+      userId: req.user!.id,
+      userEmail: req.user!.email,
+      userName: req.user!.name,
+      companyId: target.companyId || undefined,
+      acao: 'ATUALIZACAO_USUARIO_MASTER',
+      detalhes: `Master Owner atualizou usuário ${target.email} (perfil: ${target.role}, tenant: ${target.companyId}, ativo: ${target.active}${passwordUpdated ? ', credencial redefinida' : ''}).`,
+      ip: req.ip,
+    });
+
+    const comp = target.companyId ? db.companies.find(c => c.id === target.companyId) : null;
+    res.json({
+      message: 'Usuário atualizado com sucesso.',
+      user: {
+        id: target.id,
+        email: target.email,
+        name: target.name,
+        role: target.role,
+        companyId: target.companyId,
+        companyName: comp?.nomeFantasia || null,
+        phone: target.phone,
+        active: target.active,
+        mustSetPassword: Boolean(target.mustSetPassword),
+        createdAt: target.createdAt,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // ==========================================

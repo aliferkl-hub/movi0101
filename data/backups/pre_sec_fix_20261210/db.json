@@ -1,0 +1,493 @@
+{
+  "users": [
+    {
+      "id": "312f0489-d5ba-4a34-b493-4ffe7318cf2e",
+      "email": "Alifermadeiro@hotmail.com",
+      "name": "Alifer Madeiro",
+      "passwordHash": "0d41f0fa6edf6a155e11c30210922380582497c209bd5f37f05b26171ec05bbb483a36dc67a81c27cc30b02afc7fcbfa0c5fba032e8ead72a7f1cbb52faaf73d",
+      "salt": "a0cec8707fba790eb0f4d488782e0bca",
+      "role": "master_owner",
+      "companyId": null,
+      "phone": "11973479473",
+      "active": true,
+      "createdAt": "2026-10-15T22:27:36.422Z"
+    }
+  ],
+  "companies": [],
+  "plans": [
+    {
+      "id": "plan_demo",
+      "nome": "Plano Demonstração",
+      "tipo": "demo",
+      "descricao": "Acesso temporário para conhecer todas as funcionalidades da plataforma.",
+      "precoMensal": 0,
+      "precoAnual": 0,
+      "duracaoDias": 7,
+      "modulosPermitidos": [
+        "logistica",
+        "predial"
+      ],
+      "limites": {
+        "maxUsuarios": 3,
+        "maxUnidades": 20,
+        "maxOperacoesMes": 50
+      },
+      "recursos": [
+        "Avaliação completa de 7 dias",
+        "Módulo de Logística e Expedição",
+        "Módulo de Portaria e Encomendas",
+        "Cadastro de até 3 operadores",
+        "Rastreamento com QR Code",
+        "Suporte para implantação assistida"
+      ],
+      "destaque": false,
+      "ativo": true
+    },
+    {
+      "id": "plan_essencial",
+      "nome": "Plano Essencial",
+      "tipo": "essencial",
+      "descricao": "Ideal para condomínios pequenos ou operações locais de logística.",
+      "precoMensal": 249,
+      "precoAnual": 2490,
+      "duracaoDias": 30,
+      "modulosPermitidos": [
+        "logistica",
+        "predial"
+      ],
+      "limites": {
+        "maxUsuarios": 5,
+        "maxUnidades": 80,
+        "maxOperacoesMes": 300
+      },
+      "recursos": [
+        "Recebimento e conferência de volumes",
+        "Controle de portaria e encomendas com PIN",
+        "Histórico de movimentações",
+        "Etiquetas e comprovantes em QR Code",
+        "Até 5 usuários ativos",
+        "Relatórios essenciais em PDF/CSV"
+      ],
+      "destaque": false,
+      "ativo": true
+    },
+    {
+      "id": "plan_profissional",
+      "nome": "Plano Profissional",
+      "tipo": "profissional",
+      "descricao": "Para médias empresas de logística, centros de distribuição e condomínios médios/grandes.",
+      "precoMensal": 490,
+      "precoAnual": 4900,
+      "duracaoDias": 30,
+      "modulosPermitidos": [
+        "logistica",
+        "predial"
+      ],
+      "limites": {
+        "maxUsuarios": 20,
+        "maxUnidades": 350,
+        "maxOperacoesMes": 2000
+      },
+      "recursos": [
+        "Tudo do Essencial com limites ampliados",
+        "Controle avançado de estoque e posições",
+        "Expedição e despacho com rastreamento",
+        "Disparo de notificações diretas no WhatsApp",
+        "Gestão de visitantes e prestadores",
+        "Indicadores operacionais e produtividade"
+      ],
+      "destaque": true,
+      "ativo": true
+    },
+    {
+      "id": "plan_empresarial",
+      "nome": "Plano Empresarial",
+      "tipo": "empresarial",
+      "descricao": "Operações de alta complexidade com múltiplas unidades e auditoria completa.",
+      "precoMensal": 980,
+      "precoAnual": 9800,
+      "duracaoDias": 30,
+      "modulosPermitidos": [
+        "logistica",
+        "predial"
+      ],
+      "limites": {
+        "maxUsuarios": 100,
+        "maxUnidades": 2000,
+        "maxOperacoesMes": 15000
+      },
+      "recursos": [
+        "Tudo do Profissional com multiunidades",
+        "Controle unificado de galpões e condomínios",
+        "Logs de auditoria e conformidade LGPD",
+        "Módulos integrados sem restrição",
+        "Exportação e relatórios analíticos de custos",
+        "Suporte técnico e comercial prioritário"
+      ],
+      "destaque": false,
+      "ativo": true
+    },
+    {
+      "id": "plan_personalizado",
+      "nome": "Plano Personalizado",
+      "tipo": "personalizado",
+      "descricao": "Solução sob medida para transportadoras de grande porte e administradoras prediais.",
+      "precoMensal": 0,
+      "precoAnual": 0,
+      "duracaoDias": 30,
+      "modulosPermitidos": [
+        "logistica",
+        "predial"
+      ],
+      "limites": {
+        "maxUsuarios": 9999,
+        "maxUnidades": 99999,
+        "maxOperacoesMes": 999999
+      },
+      "recursos": [
+        "Volume operacional customizado",
+        "Integrações personalizadas com ERP",
+        "Gestão dedicada de implantação",
+        "SLA de atendimento contratual",
+        "Condições e preços definidos pelo Master"
+      ],
+      "destaque": false,
+      "ativo": true
+    }
+  ],
+  "systemConfig": {
+    "nomePlataforma": "LogiPredial - Plataforma Integrada de Logística e Gestão Predial",
+    "whatsappComercial": "5511999999999",
+    "mensagemWhatsappPadrao": "Olá! Tenho interesse em contratar o plano [NOME DO PLANO] da plataforma LogiPredial.\n\nEmpresa: [NOME DA EMPRESA]\nCNPJ, quando aplicável: [CNPJ]\nPlano selecionado: [PLANO]\nValor informado: [VALOR]\nPeríodo contratado: [PERÍODO]\n\nGostaria de receber as instruções para pagamento e ativação.",
+    "diasDemonstracao": 7,
+    "masterEmail": "Alifermadeiro@hotmail.com",
+    "masterInitialized": true,
+    "modoManutencao": false
+  },
+  "payments": [],
+  "auditLogs": [
+    {
+      "id": "3f8e2216-7ba4-4f06-aaad-dfe2f4be7504",
+      "timestamp": "2026-11-22T04:46:28.840Z",
+      "userId": "312f0489-d5ba-4a34-b493-4ffe7318cf2e",
+      "userEmail": "Alifermadeiro@hotmail.com",
+      "userName": "Alifer Madeiro",
+      "companyId": null,
+      "acao": "CLEAN_START_EXECUTED",
+      "detalhes": "Clean start comercial executado após backup verificável pre_clean_start_20261121: 24 empresas, 79 usuários não-Master Owner, 119 sessões e coleções operacionais/comerciais de demonstração/teste removidos; Master Owner oficial, systemConfig, 5 planos e histórico de segurança preservados."
+    },
+    {
+      "id": "6ba1de1f-d67b-4550-b2b2-5d276d5c7d76",
+      "timestamp": "2026-11-21T03:52:14.842Z",
+      "userId": "anonymous",
+      "userEmail": "alifergael76@gmail.com",
+      "userName": "Anônimo",
+      "acao": "REINICIALIZACAO_MASTER_BLOQUEADA",
+      "detalhes": "Tentativa de sobrescrever ou criar segundo Master Owner via /auth/init-master bloqueada pela regra de singleton.",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "31aac325-6026-452b-88b1-87b569872245",
+      "timestamp": "2026-11-21T03:52:02.196Z",
+      "userId": "312f0489-d5ba-4a34-b493-4ffe7318cf2e",
+      "userEmail": "Alifermadeiro@hotmail.com",
+      "userName": "Alifer Madeiro",
+      "acao": "SINGLETON_MASTER_OWNER_APLICADO",
+      "detalhes": "Duplicidade de privilégios master_owner removida dos registros secundários (perfil ajustado para viewer sem exclusão de usuários e sem alteração da conta oficial)."
+    },
+    {
+      "id": "f4422fde-33d7-4756-a99c-def492ba3b01",
+      "timestamp": "2026-11-20T00:51:50.940Z",
+      "userId": "312f0489-d5ba-4a34-b493-4ffe7318cf2e",
+      "userEmail": "Alifermadeiro@hotmail.com",
+      "userName": "Master Owner",
+      "acao": "RECUPERACAO_MASTER_CHAVE_INVALIDA",
+      "detalhes": "Tentativa de recuperação do MASTER_OWNER recusada por credenciais administrativas inválidas.",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "c469d2e6-4109-4b59-a45b-9c76ab2c9829",
+      "timestamp": "2026-11-20T00:51:50.924Z",
+      "userId": "312f0489-d5ba-4a34-b493-4ffe7318cf2e",
+      "userEmail": "Alifermadeiro@hotmail.com",
+      "userName": "Master Owner",
+      "acao": "RECUPERACAO_MASTER_CHAVE_INVALIDA",
+      "detalhes": "Tentativa de recuperação do MASTER_OWNER recusada por credenciais administrativas inválidas.",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "8615b51a-9aa0-45ed-a45a-2886a2a7dc6f",
+      "timestamp": "2026-11-18T07:45:05.319Z",
+      "userId": "75ef29c2-3d19-4e70-9cd3-8a35a458665d",
+      "userEmail": "aliferkl@icloud.com",
+      "userName": "Alifer Madeiro",
+      "acao": "CRIACAO_MASTER_OWNER",
+      "detalhes": "Novo administrador Master Owner provisionado em modo JSON com primeiro acesso pendente (sem senha fixa)."
+    },
+    {
+      "id": "3dcbd27a-9e4c-478a-92f8-38aecf082550",
+      "timestamp": "2026-11-18T06:49:20.185Z",
+      "userId": "312f0489-d5ba-4a34-b493-4ffe7318cf2e",
+      "userEmail": "Alifermadeiro@hotmail.com",
+      "userName": "Master Owner",
+      "acao": "RECUPERACAO_MASTER_ORIGEM_NEGADA",
+      "detalhes": "Tentativa de recuperação administrativa bloqueada por origem inválida.",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "1158f350-8054-4612-9090-76c0a747b9cf",
+      "timestamp": "2026-11-07T20:05:04.972Z",
+      "userId": "312f0489-d5ba-4a34-b493-4ffe7318cf2e",
+      "userEmail": "Alifermadeiro@hotmail.com",
+      "userName": "Alifer Madeiro",
+      "acao": "RECUPERACAO_MASTER",
+      "detalhes": "Acesso do Master Owner recuperado e redefinido com sucesso (alifergael76@gmail.com). Motivo: Auditoria de recuperação segura de credenciais do titular Master Owner.",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "716738df-5a02-451a-b306-070e51a900a2",
+      "timestamp": "2026-11-07T20:05:04.840Z",
+      "userId": "312f0489-d5ba-4a34-b493-4ffe7318cf2e",
+      "userEmail": "Alifermadeiro@hotmail.com",
+      "userName": "Alifer Madeiro",
+      "acao": "LOGIN",
+      "detalhes": "Usuário efetuou login (master_owner)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "3c0e2665-dc77-4420-9794-6a420072cf9f",
+      "timestamp": "2026-11-07T20:05:04.654Z",
+      "userId": "312f0489-d5ba-4a34-b493-4ffe7318cf2e",
+      "userEmail": "Alifermadeiro@hotmail.com",
+      "userName": "Alifer Madeiro",
+      "acao": "LOGIN",
+      "detalhes": "Usuário efetuou login (master_owner)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "82e187c6-1be7-45fe-a470-cfcdee048cb4",
+      "timestamp": "2026-11-07T19:53:34.719Z",
+      "userId": "312f0489-d5ba-4a34-b493-4ffe7318cf2e",
+      "userEmail": "Alifermadeiro@hotmail.com",
+      "userName": "Alifer Madeiro",
+      "acao": "RECUPERACAO_MASTER",
+      "detalhes": "Acesso do Master Owner recuperado e redefinido com sucesso (alifergael76@gmail.com). Motivo: Auditoria de recuperação segura de credenciais do titular Master Owner.",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "2fc9ebd8-7c55-4511-8e6d-8ec08bb45eda",
+      "timestamp": "2026-11-07T19:53:34.614Z",
+      "userId": "312f0489-d5ba-4a34-b493-4ffe7318cf2e",
+      "userEmail": "Alifermadeiro@hotmail.com",
+      "userName": "Alifer Madeiro",
+      "acao": "LOGIN",
+      "detalhes": "Usuário efetuou login (master_owner)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "b1c050aa-ae61-44d5-9277-a4123e181ea6",
+      "timestamp": "2026-11-07T19:53:34.443Z",
+      "userId": "312f0489-d5ba-4a34-b493-4ffe7318cf2e",
+      "userEmail": "Alifermadeiro@hotmail.com",
+      "userName": "Alifer Madeiro",
+      "acao": "LOGIN",
+      "detalhes": "Usuário efetuou login (master_owner)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "5fc7c746-774b-4e14-bd69-9dfa8dc51116",
+      "timestamp": "2026-11-07T19:52:07.069Z",
+      "userId": "312f0489-d5ba-4a34-b493-4ffe7318cf2e",
+      "userEmail": "Alifermadeiro@hotmail.com",
+      "userName": "Alifer Madeiro",
+      "acao": "RECUPERACAO_MASTER",
+      "detalhes": "Acesso do Master Owner recuperado e redefinido com sucesso (alifergael76@gmail.com). Motivo: Auditoria de recuperação segura de credenciais do titular Master Owner.",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "204ae9c4-7fe9-4c43-8dc4-451aee196f09",
+      "timestamp": "2026-11-07T19:52:06.957Z",
+      "userId": "312f0489-d5ba-4a34-b493-4ffe7318cf2e",
+      "userEmail": "Alifermadeiro@hotmail.com",
+      "userName": "Alifer Madeiro",
+      "acao": "LOGIN",
+      "detalhes": "Usuário efetuou login (master_owner)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "a9bbee2b-878d-482d-b1bc-b5ce284dfd6b",
+      "timestamp": "2026-11-07T19:52:06.799Z",
+      "userId": "312f0489-d5ba-4a34-b493-4ffe7318cf2e",
+      "userEmail": "Alifermadeiro@hotmail.com",
+      "userName": "Alifer Madeiro",
+      "acao": "LOGIN",
+      "detalhes": "Usuário efetuou login (master_owner)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "00a5fd52-2fa4-4a72-9159-a73aa389822f",
+      "timestamp": "2026-11-07T19:42:05.337Z",
+      "userId": "312f0489-d5ba-4a34-b493-4ffe7318cf2e",
+      "userEmail": "Alifermadeiro@hotmail.com",
+      "userName": "Alifer Madeiro",
+      "acao": "RECUPERACAO_MASTER",
+      "detalhes": "Acesso do Master Owner recuperado e redefinido com sucesso (alifergael76@gmail.com). Motivo: Auditoria de recuperação segura de credenciais do titular Master Owner.",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "3e56b60d-2ccd-4f86-bcb2-5c721f3d6e18",
+      "timestamp": "2026-11-07T19:42:05.218Z",
+      "userId": "312f0489-d5ba-4a34-b493-4ffe7318cf2e",
+      "userEmail": "Alifermadeiro@hotmail.com",
+      "userName": "Alifer Madeiro",
+      "acao": "LOGIN",
+      "detalhes": "Usuário efetuou login (master_owner)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "5f5fc02f-1a3b-4f78-844c-2335df83e16e",
+      "timestamp": "2026-11-07T19:42:05.046Z",
+      "userId": "312f0489-d5ba-4a34-b493-4ffe7318cf2e",
+      "userEmail": "Alifermadeiro@hotmail.com",
+      "userName": "Alifer Madeiro",
+      "acao": "LOGIN",
+      "detalhes": "Usuário efetuou login (master_owner)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "10088015-37e1-40c8-a287-34a58aacee5e",
+      "timestamp": "2026-11-07T19:41:25.904Z",
+      "userId": "312f0489-d5ba-4a34-b493-4ffe7318cf2e",
+      "userEmail": "Alifermadeiro@hotmail.com",
+      "userName": "Alifer Madeiro",
+      "acao": "RECUPERACAO_MASTER",
+      "detalhes": "Acesso do Master Owner recuperado e redefinido com sucesso (alifergael76@gmail.com). Motivo: Auditoria de recuperação segura de credenciais do titular Master Owner.",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "a817fd40-7ab2-4465-8493-f653578a1c74",
+      "timestamp": "2026-11-07T19:41:25.801Z",
+      "userId": "312f0489-d5ba-4a34-b493-4ffe7318cf2e",
+      "userEmail": "Alifermadeiro@hotmail.com",
+      "userName": "Alifer Madeiro",
+      "acao": "LOGIN",
+      "detalhes": "Usuário efetuou login (master_owner)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "41576314-fde9-4449-8788-c0c0c9b8fd03",
+      "timestamp": "2026-11-07T19:41:25.624Z",
+      "userId": "312f0489-d5ba-4a34-b493-4ffe7318cf2e",
+      "userEmail": "Alifermadeiro@hotmail.com",
+      "userName": "Alifer Madeiro",
+      "acao": "LOGIN",
+      "detalhes": "Usuário efetuou login (master_owner)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "4fb9b2cb-31cf-468c-bf5f-f23e19be99c8",
+      "timestamp": "2026-10-24T06:49:00.384Z",
+      "userId": "312f0489-d5ba-4a34-b493-4ffe7318cf2e",
+      "userEmail": "Alifermadeiro@hotmail.com",
+      "userName": "Alifer Madeiro",
+      "acao": "LOGIN",
+      "detalhes": "Usuário efetuou login (master_owner)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "8ab968f8-750f-40b9-a0bd-6c7e2f2e7a27",
+      "timestamp": "2026-10-21T07:15:49.862Z",
+      "userId": "312f0489-d5ba-4a34-b493-4ffe7318cf2e",
+      "userEmail": "Alifermadeiro@hotmail.com",
+      "userName": "Alifer Madeiro",
+      "acao": "LOGIN",
+      "detalhes": "Usuário efetuou login (master_owner)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "083e5325-bad1-4eb4-bade-cab2012bbbba",
+      "timestamp": "2026-10-15T22:58:34.340Z",
+      "userId": "312f0489-d5ba-4a34-b493-4ffe7318cf2e",
+      "userEmail": "Alifermadeiro@hotmail.com",
+      "userName": "Alifer Madeiro",
+      "acao": "LOGIN",
+      "detalhes": "Usuário efetuou login (master_owner)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "1409a0eb-b8ec-453a-aa3c-b69bb0bb5209",
+      "timestamp": "2026-10-15T22:46:36.691Z",
+      "userId": "312f0489-d5ba-4a34-b493-4ffe7318cf2e",
+      "userEmail": "Alifermadeiro@hotmail.com",
+      "userName": "Alifer Madeiro",
+      "acao": "LOGIN",
+      "detalhes": "Usuário efetuou login (master_owner)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "868d90f3-9eb8-4df4-a189-916dc0e3c834",
+      "timestamp": "2026-10-15T22:30:16.421Z",
+      "userId": "312f0489-d5ba-4a34-b493-4ffe7318cf2e",
+      "userEmail": "Alifermadeiro@hotmail.com",
+      "userName": "Alifer Madeiro",
+      "acao": "LOGIN",
+      "detalhes": "Usuário efetuou login (master_owner)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "35633f0b-52ee-404b-ac94-7b33abf7b3e0",
+      "timestamp": "2026-10-15T22:27:36.423Z",
+      "userId": "312f0489-d5ba-4a34-b493-4ffe7318cf2e",
+      "userEmail": "Alifermadeiro@hotmail.com",
+      "userName": "Alifer Madeiro",
+      "acao": "INICIALIZACAO_MASTER",
+      "detalhes": "Conta Master Owner inicializada e verificada com sucesso",
+      "ip": "127.0.0.1"
+    }
+  ],
+  "logisticsReceipts": [],
+  "inventory": [],
+  "stockMovements": [],
+  "shipments": [],
+  "deliveries": [],
+  "vehicles": [],
+  "routes": [],
+  "condoUnits": [],
+  "condoPackages": [],
+  "condoVisitors": [],
+  "fiscalConfigs": [],
+  "fiscalDocuments": [],
+  "financialRecords": [],
+  "notifications": [],
+  "commercialProducts": [],
+  "commercialStockMovements": [],
+  "commercialSales": [],
+  "commercialCashSessions": [],
+  "commercialSuppliers": [],
+  "commercialPurchases": [],
+  "pixCharges": [],
+  "commercialTerminals": [],
+  "commercialTerminalTransactions": [],
+  "commercialAlerts": [],
+  "commercialReplenishments": [],
+  "commercialLosses": [],
+  "commercialInventories": [],
+  "commercialPeriodClosings": [],
+  "commercialOrders": [],
+  "commercialCustomers": [],
+  "commercialImportBatches": [],
+  "commercialPilotConfigs": [],
+  "preventionDismissedAlerts": [],
+  "warehouses": [],
+  "warehouseTransfers": [],
+  "warehouseAudits": [],
+  "fulfillmentOrders": [],
+  "pickingTasks": [],
+  "packingTasks": [],
+  "reverseLogistics": [],
+  "carrierPartners": [],
+  "b2bClients": [],
+  "b2bCollections": [],
+  "shippingManifests": [],
+  "aiInsights": []
+}

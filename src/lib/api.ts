@@ -1,5 +1,7 @@
 import {
   User,
+  UserRole,
+  MmPortalProfile,
   Company,
   CommercialPlan,
   PaymentRequest,
@@ -171,8 +173,13 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  login: (payload: { email: string; password: string }) =>
+  login: (payload: { email: string; password: string; requestedProfile?: string }) =>
     request<{ token: string; user: User; company: Company | null }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  requestPasswordRecovery: (payload: { email: string; requestedProfile?: string }) =>
+    request<{ success: boolean; message: string }>('/api/auth/password-recovery-request', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -189,6 +196,38 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  // MM MOVIMENTA Foundation & Tenant Context
+  getMmContext: () =>
+    request<{
+      portalProfile: MmPortalProfile;
+      role: UserRole;
+      permissions: string[];
+      allowedModules: string[];
+      company: Company | null;
+      mansaoMarombaTenant: {
+        id: string;
+        nomeFantasia: string;
+        statusCadastro: string;
+        statusAssinatura: string;
+      } | null;
+    }>('/api/mm/context'),
+  ensureMansaoMarombaTenant: () =>
+    request<{ success: boolean; created: boolean; message: string; tenant: Company }>(
+      '/api/master/mm/ensure-tenant',
+      { method: 'POST' }
+    ),
+  verifyMmPortal: (profile: Exclude<MmPortalProfile, 'movilog_legacy'>) =>
+    request<{
+      authorized: boolean;
+      portalProfile: MmPortalProfile;
+      role: UserRole;
+      permissions: string[];
+      allowedModules: string[];
+      company: Company | null;
+      mansaoMarombaTenantConfigured: boolean;
+      mansaoMarombaTenantId: string | null;
+    }>(`/api/mm/portal/${encodeURIComponent(profile)}`),
 
   // Public / Plans / WhatsApp
   getPlans: () =>

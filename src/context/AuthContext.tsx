@@ -1,8 +1,28 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { User, Company, SystemConfig, OnboardingStatus } from '../types';
+import { User, Company, SystemConfig, OnboardingStatus, MmPortalProfile } from '../types';
 import { api, getStoredToken, setStoredToken, removeStoredToken } from '../lib/api';
 
 export type AuthModalInitialMode = 'login' | 'first-access' | 'recovery';
+
+export const PORTAL_DEFAULT_PATHS: Record<MmPortalProfile, string> = {
+  master_owner: '/master',
+  mansao_maromba: '/mansao-maromba',
+  distribuidor: '/distribuidor',
+  representante: '/representante',
+  lojista: '/lojista',
+  movilog_legacy: '/',
+};
+
+export function resolvePortalProfileFromUser(user: User | null): MmPortalProfile {
+  if (!user) return 'movilog_legacy';
+  if (user.portalProfile) return user.portalProfile;
+  if (user.role === 'master_owner') return 'master_owner';
+  if (user.role === 'mansao_maromba') return 'mansao_maromba';
+  if (user.role === 'distribuidor') return 'distribuidor';
+  if (user.role === 'representante') return 'representante';
+  if (user.role === 'lojista') return 'lojista';
+  return 'movilog_legacy';
+}
 
 interface AuthContextType {
   user: User | null;
@@ -10,6 +30,9 @@ interface AuthContextType {
   systemConfig: Partial<SystemConfig> | null;
   isLoading: boolean;
   isMaster: boolean;
+  portalProfile: MmPortalProfile;
+  permissions: string[];
+  hasPermission: (perm: string) => boolean;
   isDemo: boolean;
   demoDaysLeft: number;
   isSubscriptionActive: boolean;
@@ -27,7 +50,8 @@ interface AuthContextType {
     keepMasterSession: boolean;
     message: string;
   }>;
-  login: (email: string, pass: string) => Promise<void>;
+  login: (email: string, pass: string, requestedProfile?: string) => Promise<void>;
+  requestPasswordRecovery: (email: string, requestedProfile?: string) => Promise<{ success: boolean; message: string }>;
   logout: () => Promise<void>;
   initMaster: (pass: string, name: string, phone?: string) => Promise<void>;
   recoverMaster: (
@@ -165,15 +189,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsLoginModalOpen(true);
   }, []);
 
-  const login = async (email: string, pass: string) => {
-    const res = await api.login({ email, password: pass });
+  const login = async (email: string, pass: string, requestedProfile?: string) => {
+    const res = await api.login({ email, password: pass, requestedProfile });
     setStoredToken(res.token);
     setUser(res.user);
     setCompany(res.company);
     setIsLoginModalOpen(false);
-    if (currentPath === '/primeiro-acesso' || currentPath === '/onboarding') {
-      navigateToPath('/');
-    }
+    const verifiedProfile = resolvePortalProfileFromUser(res.user);
+    const targetPath = PORTAL_DEFAULT_PATHS[verifiedProfile] || '/';
+    navigateToPath(targetPath);
+  };
+
+  const requestPasswordRecovery = async (email: string, requestedProfile?: string) => {
+    return api.requestPasswordRecovery({ email, requestedProfile });
   };
 
   const logout = async () => {
@@ -185,6 +213,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       removeStoredToken();
       setUser(null);
       setCompany(null);
+      navigateToPath('/login');
     }
   };
 
@@ -200,6 +229,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setCompany(null);
     setIsMasterInitialized(true);
     setIsMasterSetupOpen(false);
+    const verifiedProfile = resolvePortalProfileFromUser(res.user);
+    navigateToPath(PORTAL_DEFAULT_PATHS[verifiedProfile] || '/master');
   };
 
   const recoverMaster = async (
@@ -262,8 +293,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsRegisterModalOpen(false);
   };
 
-  // Master Owner is defined purely and authoritatively by the verified master_owner role
+  // Master Owner & Portal Profile are defined purely and authoritatively by the server-verified user object
   const isMaster = user?.role === 'master_owner';
+  const portalProfile = resolvePortalProfileFromUser(user);
+  const permissions = user?.permissions || [];
+  const hasPermission = useCallback(
+    (perm: string) => isMaster || permissions.includes(perm) || permissions.includes('platform:full_control'),
+    [isMaster, permissions]
+  );
   const isDemo = company?.statusAssinatura === 'demo_ativa';
   const isOnboardingPending = !isOnboardingCompleted;
 
@@ -284,6 +321,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         systemConfig,
         isLoading,
         isMaster,
+        portalProfile,
+        permissions,
+        hasPermission,
         isDemo,
         demoDaysLeft,
         isSubscriptionActive,
@@ -298,6 +338,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         refreshOnboardingStatus,
         completeInitialOnboarding,
         login,
+        requestPasswordRecovery,
         logout,
         initMaster,
         recoverMaster,
